@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Zeiterfassung Aufträge</title>
+<meta name="claude:search" content="Zeiterfassung für eine Schreinerei auf Deutsch. Mitarbeiter melden sich mit einer Nummer von 1 bis 10 an, holen sich Aufträge in ihre Leiste und stempeln Arbeitsschritte. Mit Planzeiten je Schritt, Archiv, Auswertung, Dateien, Holzliste aus Excel digitalem Plattenlager und Administrator-Ansicht je Mitarbeiter und Tag. Mit Zuschnittprogramm, das Teile aus der Holzliste verschnittarm auf Platten verteilt und als PDF speichert. Dunkles, schlichtes Design mit Tabs. Auch: Projekt-Timer, Stundenzettel, Stempeluhr, time tracker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#191b1c;--side:#202324;--up:#2b2f30;--line:#3a3f41;--rest:#4a5053;--ink:#eeefec;--dim:#a9afae;--stop:#e5705f;--plus:#7fd08f;--minus:#ff8d7c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template:auto minmax(0,1fr)/280px minmax(0,1fr);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{min-height:44px;border:0;border-radius:8px;background:var(--up);padding:0 16px;font-weight:500;cursor:pointer}
+button:hover:not(:disabled),.btn:hover{background:var(--line)}button:disabled{opacity:.38;cursor:default}
+.btn{display:inline-flex;align-items:center;position:relative;color:var(--ink);text-decoration:none;font-size:16px;margin:0}.btn input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;min-height:0;height:100%;font-size:0}
+.btn:focus-within{outline:2px solid #8fc4ea;outline-offset:2px}
+button.pri{background:var(--ink);color:#191b1c}button.pri:hover:not(:disabled){background:#fff}
+button.txt{background:none;color:var(--dim);padding:0 10px}button.txt:hover{color:var(--ink);background:var(--up)}
+:focus-visible{outline:2px solid #8fc4ea;outline-offset:2px}
+h1,h2,h3,p{margin:0}h2{font-size:18px;font-weight:600}h3{font-size:16px;font-weight:600}[hidden]{display:none!important}
+.dot{flex:none;width:12px;height:12px;border-radius:3px;background:var(--c)}.dim{color:var(--dim)}.plus{color:var(--plus);font-weight:600}.minus{color:var(--minus);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#login{position:fixed;inset:0;z-index:3;background:var(--bg);overflow-y:auto;display:grid;place-content:center;justify-items:center;padding:24px 16px;grid-template-columns:min(760px,100%)}
+#login p{color:var(--dim);margin:8px 0 28px;text-align:center}
+#nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;width:100%}
+#nums button{height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px}
+#nums b{font-size:48px;line-height:1;font-weight:600}#nums em{font-style:normal;font-size:15px;line-height:1.2;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}#nums small{font-size:14px;line-height:1.2;height:34px;color:#8fd19e;overflow:hidden;overflow-wrap:anywhere}
+@media(max-width:560px){#nums{grid-template-columns:repeat(2,minmax(0,1fr))}#nums button{height:112px}#nums b{font-size:36px}#login{place-content:start center}}
+</style>
+<section id="login"><h1>Wer arbeitet?</h1><p>Drücke deine Nummer, um dich anzumelden.</p><div id="nums"></div></section>
+
+<style>
+header{grid-column:1/-1;display:flex;align-items:center;gap:8px 12px;padding:8px 16px;background:var(--side);border-bottom:1px solid var(--line)}
+#tabs{display:flex;gap:4px;overflow-x:auto;flex:1 1 auto;padding:3px}#tabs button{background:none;color:var(--dim);white-space:nowrap;flex:none;padding:0 14px}
+#tabs button:hover{color:var(--ink)}#tabs button[aria-selected=true]{background:var(--up);color:var(--ink)}
+#note{color:var(--dim);font-size:14px;text-align:right;line-height:1.2}#who{white-space:nowrap;flex:none}#add{white-space:nowrap}
+nav{background:var(--side);border-right:1px solid var(--line);overflow-y:auto;padding:8px}body:not(.akt) nav{display:none}body:not(.akt) main{grid-column:1/-1}
+nav button{display:block;width:100%;text-align:left;background:none;padding:10px 12px;font-weight:400}
+nav button[aria-current=true]{background:var(--up)}
+.r{display:flex;justify-content:space-between;gap:10px}nav .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav small{font-size:14px;color:var(--dim)}nav .on small{color:#8fd19e}
+nav p{padding:14px 12px 4px;color:var(--dim);font-size:14px}
+.bar{display:flex;overflow:hidden;background:var(--rest);border-radius:4px;height:6px}.bar i{display:block;height:100%;flex:none}
+nav .bar{margin-top:6px}
+@media(max-width:900px){header{flex-wrap:wrap}#tabs{order:5;flex-basis:100%}#note{margin-left:auto}#who{margin-left:auto}#note:not(:empty)+#who{margin-left:0}}
+@media(max-width:640px){body{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}nav{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{flex:none;width:200px}nav p{padding:8px 12px}body:not(.akt) main{grid-row:2/4}}
+</style>
+<header><div id="tabs" role="tablist" aria-label="Bereiche"></div><span id="note" role="status"></span><button id="who"></button></header>
+<nav id="list" aria-label="Meine aktuellen Aufträge"></nav>
+
+<style>
+main{overflow-y:auto;padding:28px max(16px,3vw) 48px}main>section{max-width:1000px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 8px}.head>div{flex:1 1 240px}
+h1{font-size:clamp(28px,5vw,36px);line-height:1.1;font-weight:600;overflow-wrap:anywhere}
+#info{color:var(--dim);margin-top:6px;white-space:pre-line;overflow-wrap:anywhere}
+#run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 24px;align-items:center;margin:28px 0 36px}
+#now{grid-column:1/-1;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#clock{font-size:clamp(44px,12vw,64px);line-height:1;font-weight:500}#step{display:flex;align-items:center;gap:8px;color:var(--dim)}
+#line{display:flex;align-items:center;gap:14px}#line .bar{flex:1;height:30px;border-radius:6px;position:relative}
+#mark{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+#pct{font-size:24px;font-weight:600;white-space:nowrap}#btns{display:flex;gap:8px}
+#stop:not(:disabled){background:var(--stop);color:#191b1c}
+#sum,#oth{color:var(--dim);grid-column:1/-1}#sum b,#oth b{color:var(--ink);font-weight:500}#oth div{display:flex;align-items:center;gap:8px}
+@media(max-width:900px){#btns{grid-column:1/-1}#btns button{flex:1;min-height:54px}}
+@media(max-width:640px){.head>div{flex-basis:100%}.head>button{flex:1 1 auto;padding:0 10px}#now{flex-direction:column;gap:8px}}
+.sec{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:6px;min-height:50px}
+table{width:100%;border-collapse:collapse;margin-bottom:32px}th,td{padding:10px 0 10px 12px;text-align:right;border-bottom:1px solid var(--up);white-space:nowrap}
+th{font-weight:400;color:var(--dim);font-size:14px}th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal;overflow-wrap:anywhere}
+td .s{display:flex;align-items:center;gap:10px}tfoot td{font-weight:600;border:0}
+@media(max-width:560px){th,td{font-size:14px;padding-left:8px}td:nth-child(3){white-space:normal}}
+</style>
+<main>
+<section id="v-akt"><div id="empty"><h1>Noch kein Auftrag in deiner Leiste</h1><p class="dim" style="margin:10px 0 20px;max-width:46ch">Suche unter „Alle Aufträge“ den Auftrag, an dem du arbeitest, und drücke ihn an. Dann steht er links in deiner Leiste und du kannst stempeln.</p><button class="pri" id="find">Auftrag suchen</button></div>
+<div id="job" hidden>
+<div class="head"><div><h1 id="name"></h1><p id="info"></p></div><button id="fin">✓ Abschließen</button><button id="edit">Bearbeiten</button><button id="files"></button><button id="eval">Auswertung</button></div>
+<section id="run"><div id="now"><span id="clock"></span><span id="step"></span></div>
+<div id="line"><div class="bar" id="bar" role="img"></div><span id="pct"></span></div>
+<div id="btns"><button class="pri" id="start">Start</button><button id="stop">Stop</button><button id="cont">Weiter</button></div>
+<p id="sum"></p><div id="oth"></div></section>
+<div class="sec"><h2><button class="txt" id="st1T" aria-expanded="true" aria-controls="st1" style="color:var(--ink);padding:0 6px 0 0;font-size:18px;font-weight:600"><span id="st1A" aria-hidden="true">▾</span> Statistik</button></h2></div><table id="st1"></table>
+</div></section>
+
+<style>
+.tool{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 10px}.tool input{margin:0;flex:1 1 220px;width:auto}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--up);padding:14px 0;font-weight:400}
+button.row:hover:not(:disabled){background:var(--side)}.row b{font-weight:600;font-size:18px;overflow-wrap:anywhere}.row small{font-size:14px;color:var(--dim);overflow-wrap:anywhere}.row .x2{grid-row:1/4;grid-column:2;text-align:right}.row .go{color:#8fd19e}
+.hint{color:var(--dim);padding:18px 0}
+.ar{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--up);flex-wrap:wrap}.ar .row{border:0;flex:1 1 260px;width:auto}.tick{color:var(--plus);font-weight:600}
+</style>
+<section id="v-alle" hidden><div class="head"><div><h1>Alle Aufträge</h1></div><button class="pri" id="add">+ Neuer Auftrag</button></div><div class="tool"><input id="qA" type="search" placeholder="Auftrag oder Kunde suchen" aria-label="Auftrag oder Kunde suchen"></div><div id="lA"></div></section>
+<section id="v-archiv" hidden><h1>Archiv</h1><div class="tool"><input id="qR" type="search" placeholder="Im Archiv suchen" aria-label="Im Archiv suchen"></div><div id="lR"></div></section>
+
+<style>
+#pieBox{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px 32px;align-items:start;margin:20px 0 0}
+#pie{width:100%;aspect-ratio:1;border-radius:50%}
+@media(max-width:760px){#pieBox{grid-template-columns:minmax(0,1fr)}#pie{width:200px;margin:auto}}
+#ents button{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--up);padding:10px 0;font-weight:400}
+#ents button:hover{background:var(--side)}#ents small{grid-column:2;color:var(--dim);font-size:14px}#ents .d{grid-row:1/3;grid-column:3}
+</style>
+<section id="v-ausw" hidden><h1>Auswertung</h1><label style="margin-top:18px">Auftrag<select id="aS"></select></label><p class="hint" id="aN">Noch keine Aufträge vorhanden.</p>
+<div id="aB"><p class="dim" id="wL" style="font-size:15px">Mitarbeiter</p><div class="chips" id="wF" role="group" aria-labelledby="wL"></div><p id="aI" class="dim"></p><div id="pieBox"><div id="pie" role="img"></div><div><div class="sec"><h2><button class="txt" id="statT" aria-expanded="true" aria-controls="st2" style="color:var(--ink);padding:0 6px 0 0;font-size:18px;font-weight:600"><span id="statA" aria-hidden="true">▾</span> Statistik</button></h2><button class="txt" id="copy">Kopieren</button></div><table id="st2"></table></div></div>
+
+<div class="sec"><h2><button class="txt" id="entT" aria-expanded="false" aria-controls="ents" style="color:var(--ink);padding:0 6px 0 0;font-size:18px;font-weight:600"><span id="entA" aria-hidden="true">▸</span> Zeiteinträge <span id="entC" class="dim" style="font-weight:400"></span></button></h2><button class="txt" id="late">Zeit nachtragen</button></div><div id="ents" hidden></div></div></section>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 18px}.chips button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:6px 14px;min-width:76px;min-height:52px;line-height:1.25}.chips small{font-size:14px;font-weight:400;opacity:.75}
+.chips button[aria-pressed=true]{background:var(--ink);color:#191b1c}.chips .on small{color:#8fd19e;opacity:1}.chips .on[aria-pressed=true] small{color:#1f6b33}
+#dayB{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#dayB input{width:auto;margin:0}#v-admin .row b{font-size:17px}#v-admin h2+*{margin-top:0}
+#mF button{min-height:64px}#mF button:not([data-key=""]){min-width:64px;height:64px;padding:4px 12px;align-items:center;justify-content:center;text-align:center;font-size:20px}#mF button:not([data-key=""]) small{font-size:13px}
+#aT{display:flex;gap:4px;margin-top:18px;padding:3px 3px 8px;border-bottom:1px solid var(--line);overflow-x:auto}#aT button{background:none;color:var(--dim);white-space:nowrap;flex:none;padding:0 14px}#aT button:hover{color:var(--ink)}#aT button[aria-selected=true]{background:var(--up);color:var(--ink)}
+#mNow{margin:0 0 28px}#mNow b{font-weight:600}.two2 td:nth-child(3){white-space:nowrap}
+</style>
+<section id="v-admin" hidden><h1>Administrator</h1><div id="aT" role="tablist" aria-label="Administrator"><button role="tab" data-t="g" aria-selected="true">Grüne Karten</button><button role="tab" data-t="k" aria-selected="false">Auftragskarten</button></div><div id="aG"><div class="chips" id="mF" role="group" aria-label="Mitarbeiter" style="margin-top:18px"></div><p id="mNow"></p>
+<div class="sec"><h2 id="mT"></h2><div id="dayB"><button id="dP" aria-label="Tag zurück">‹</button><input id="mD" type="date" aria-label="Tag"><button id="dN" aria-label="Tag vor">›</button></div></div><table id="mTab"></table>
+<div id="mJobs"></div></div><div id="aK" hidden></div></section>
+
+<style>
+.cs{margin:26px 0 0}.cr{display:grid;grid-template-columns:44px minmax(0,1fr) 110px 110px 84px 44px;gap:8px;align-items:center;padding:5px 0}.cr input{margin:0}.cr .dot{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;color:#191b1c;font-weight:600;font-size:14px;font-style:normal}.cr button{padding:0}#cP.g .cr{grid-template-columns:44px minmax(0,1fr) 110px 110px 84px 44px 44px}.cr .ar2{display:inline-block;font-size:22px;line-height:1;transition:transform .2s}.cr .bad{border-color:var(--minus)}
+.set{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:0 12px;margin-top:14px}.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin:0 0 14px;color:var(--ink);cursor:pointer}.chk input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--ink)}
+.red{border:1px solid var(--stop);background:#3a2320;border-radius:8px;padding:14px 16px;margin:18px 0}.red h3{color:var(--minus);margin-bottom:6px}.red ul,#cxL{margin:0;padding-left:20px;color:var(--minus)}
+.sheet{margin:22px 0 0}.sheet svg{display:block;width:100%;height:auto;margin-top:8px;font:500 12px Barlow,system-ui,sans-serif}.sheet g[data-i]{cursor:pointer}#cSum{font-size:18px;margin-top:14px}
+@media(max-width:640px){.cr{grid-template-columns:36px repeat(3,minmax(0,1fr)) 40px;padding:10px 0;border-bottom:1px solid var(--up)}#cP.g .cr{grid-template-columns:36px repeat(3,minmax(0,1fr)) 40px 40px}.cr>:nth-child(1){grid-row:1/3}.cr>:nth-child(2){grid-column:2/-1}.cr.hd>:nth-child(2){display:none}.cr.hd{border:0;padding:0}.cr.hd>:nth-child(1){grid-row:auto}.set{grid-template-columns:1fr 1fr}.set>:first-child{grid-column:1/-1}}
+</style>
+<section id="v-cut" hidden><div id="cE"><h1>Noch kein Auftrag in deiner Leiste</h1><p class="dim" style="margin:10px 0 20px;max-width:46ch">Hole dir zuerst unter „Alle Aufträge“ einen Auftrag. Dann kannst du hier seinen Zuschnitt planen.</p><button class="pri" id="cF">Auftrag suchen</button></div>
+<div id="cJ" hidden><h1 id="cN"></h1><p class="dim" id="cK" style="margin-top:6px"></p>
+<div class="sec cs"><h2>Holzliste</h2></div><p id="cH" style="margin:12px 0;overflow-wrap:anywhere"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="cO">Holzliste öffnen</button><label class="btn"><span id="cUT"></span><input id="cU" type="file" accept=".xlsx,.xls,.xlsm,.csv" aria-label="Holzliste hochladen"></label></div><p class="err" id="cHE" role="alert"></p>
+<div class="sec"><h2>Maße zur Kontrolle</h2><label style="margin:0;display:flex;align-items:center;gap:8px">Holzliste ist in<select id="cLU" style="width:auto;margin:0"><option>mm</option><option>cm</option><option>m</option></select></label></div><p id="cW" style="color:#f0cf7a;margin-top:10px"></p><div id="cP" style="margin-top:8px"></div><button id="cA" style="margin-top:8px">+ Teil hinzufügen</button>
+<div class="sec cs"><h2>Einstellungen</h2></div><div class="set"><label>Platte<select id="cPl"></select></label><label>Schnittbreite (mm)<input id="cS" type="number" inputmode="decimal" min="0" max="50" step="any"></label><label>Maßeinheit<select id="cUn"><option>mm</option><option>cm</option><option>m</option></select></label></div>
+<label class="chk"><input id="cR" type="checkbox">Teile dürfen gedreht werden (aus, wenn die Maserung längs laufen muss)</label>
+<button class="pri" id="cGo" style="min-width:220px;min-height:52px">Zuschnitt berechnen</button><p class="err" id="cX" role="alert" style="margin-top:8px"></p><div id="cZ"></div></div></section>
+
+<style>
+.pl{border-bottom:1px solid var(--up);padding:14px 0;display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:4px 16px;align-items:start}
+.pl .q{font-size:34px;line-height:1;font-weight:600}.pl .q small{display:block;font-size:14px;font-weight:400;color:var(--dim);margin-top:4px}.pl b{font-size:18px;font-weight:600;overflow-wrap:anywhere}
+.pl ul{margin:6px 0 0;padding:0;list-style:none;font-size:15px;color:var(--dim)}.pl .a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:640px){.pl{grid-template-columns:70px minmax(0,1fr)}.pl .a{grid-column:1/-1;justify-content:flex-start}}
+</style>
+<section id="v-lager" hidden><div class="head"><div><h1>Lager</h1><p class="dim" id="lSum" style="margin-top:6px"></p></div><button class="pri" id="pAdd">Platte hinzufügen</button></div><div class="tool"><input id="qL" type="search" placeholder="Platte oder Auftrag suchen" aria-label="Platte oder Auftrag suchen"></div><div id="lL"></div></section>
+</main>
+
+<style>
+dialog{width:min(460px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:var(--side);color:var(--ink);padding:22px}
+#dJob .act{position:sticky;bottom:-22px;margin:10px -22px -22px;padding:12px 22px 22px;background:var(--side);border-top:1px solid var(--line)}dialog.wide{width:min(720px,calc(100vw - 32px))}#dView{width:min(1100px,calc(100vw - 24px))}
+dialog::backdrop{background:#000a}dialog h2{font-size:22px;margin-bottom:16px}
+label{display:block;color:var(--dim);font-size:15px;margin-bottom:14px}
+input,select,textarea{display:block;width:100%;min-height:46px;margin-top:5px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:9px 12px;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.act{display:flex;gap:8px;margin-top:20px;justify-content:flex-end;flex-wrap:wrap}.act .l{margin-right:auto}
+.err{color:#ff9a8a;min-height:1.4em}.sr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.sr input{margin:0}.sr button{padding:0;width:44px;flex:none}
+.sr i{display:block;width:20px;height:20px;border-radius:5px;margin:auto;background:var(--c)}
+#wT{display:flex;gap:4px;margin-bottom:20px;overflow-x:auto;padding:3px}#wT button{flex:1 0 auto;background:none;color:var(--dim);padding:0 10px;border-bottom:3px solid var(--line);border-radius:8px 8px 0 0}#wT button[aria-current=step]{color:var(--ink);border-color:var(--ink)}
+.fl{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--up);padding:6px 0}.fl button:first-child{flex:1;background:none;text-align:left;padding:4px 0;display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}.fl img,.fl .ic{width:52px;height:52px;flex:none;object-fit:cover;border-radius:6px;background:var(--up);display:grid;place-items:center;font-size:13px;color:var(--dim)}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) 84px 84px;gap:8px;align-items:center;padding:5px 0}.tr input{margin:0}.tr span{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}.mr{grid-template-columns:minmax(0,1fr) 100px}
+.scroll{overflow-x:auto}.scroll td,.scroll th{text-align:left}
+#vB img,#vB canvas{display:block;max-width:100%;height:auto;margin:0 auto 12px;background:#fff}
+#toast{position:fixed;z-index:5;inset:auto auto 20px 50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--ink);color:#191b1c;border:0;margin:0;border-radius:8px;padding:4px 16px;min-height:48px;width:max-content;max-width:calc(100vw - 32px)}
+#aM{position:fixed;z-index:4;background:var(--side);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 8px 24px #0008}#aM button{background:none;min-width:150px;text-align:left;color:var(--minus)}#aM button:hover{background:var(--up)}
+#xO{background:var(--stop);color:#191b1c}#lR .ar{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#toast button{background:none;font-weight:600;text-decoration:underline}#toast button:hover{background:#0001}
+</style>
+<style>
+#dIdle{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:24px;background:#191b1c99;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);text-align:center;outline:0;cursor:pointer;animation:idleIn .4s ease-out}
+#dIdle[open]{display:grid;place-content:center;justify-items:center}#dIdle::backdrop{background:none}
+#dIdle h2{margin:28px 0 6px}#ring{position:relative;width:200px;height:200px}#ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke:var(--rest);stroke-width:6}#ring .go{stroke:var(--ink);stroke-linecap:round;stroke-dasharray:1;animation:idleRing 5s linear forwards}
+#left{position:absolute;inset:0;display:grid;place-items:center;font-size:88px;line-height:1;font-weight:600}#left b{font-weight:inherit;animation:idleNum .35s ease-out}
+@keyframes idleIn{from{opacity:0}}@keyframes idleRing{to{stroke-dashoffset:1}}@keyframes idleNum{from{opacity:0;transform:scale(1.35)}}
+</style>
+<dialog id="dIdle" aria-labelledby="iT" aria-describedby="iI"><div id="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="go" cx="50" cy="50" r="46" pathLength="1"/></svg><div id="left"></div></div><h2 id="iT">Zurück zur Nummernauswahl</h2><p class="dim" id="iI">Berühre den Bildschirm, um weiterzuarbeiten.</p></dialog>
+
+<dialog id="dJob" class="wide"><h2 id="jT"></h2><div id="wT"></div><div id="wB"></div><p class="err" id="jE" role="alert"></p>
+<div class="act"><button class="txt l" id="jD">Auftrag löschen</button><button id="jX">Abbrechen</button><button id="jP">Zurück</button><button class="pri" id="jN">Weiter</button><button class="pri" id="jS">Speichern</button></div></dialog>
+
+<dialog id="dStart"><form method="dialog"><h2 id="sT">Arbeitsschritt auswählen</h2>
+<label>Arbeitsschritt<select id="sS"></select></label><label id="sNL" hidden>Name des neuen Schritts<input id="sN" maxlength="50" autocomplete="off"></label>
+<p class="err" id="sE" role="alert"></p>
+<div class="act"><button type="button" class="txt l" id="sA">Schritte anpassen</button><button type="button" class="x">Abbrechen</button><button class="pri" id="sO">OK</button></div></form></dialog>
+
+<dialog id="dRem"><form method="dialog"><h2 id="rmT"></h2><p id="rmI" style="font-size:18px"></p>
+<div class="act"><button type="button" class="x">Abbrechen</button><button class="pri" id="rmO">OK</button></div></form></dialog>
+
+<dialog id="dEnt"><form method="dialog"><h2 id="eT"></h2><label>Mitarbeiter<select id="eW"></select></label><label>Arbeitsschritt<select id="eS"></select></label>
+<label>Von<input id="eA" type="datetime-local" step="1"></label><label id="eBL">Bis<input id="eB" type="datetime-local" step="1"></label>
+<p class="err" id="eE" role="alert"></p>
+<div class="act"><button type="button" class="txt l" id="eD">Löschen</button><button type="button" class="x">Abbrechen</button><button class="pri" id="eO">Speichern</button></div></form></dialog>
+
+<dialog id="dSteps"><h2>Arbeitsschritte</h2><div id="steps"></div><div class="sr"><input id="nS" placeholder="Neuer Schritt" aria-label="Neuer Schritt" maxlength="50"><button id="nA" aria-label="Schritt hinzufügen">+</button></div>
+<p class="dim" style="font-size:14px">Tippe auf ein Farbfeld, um die Farbe zu wechseln.</p><div class="act"><button class="pri x">Fertig</button></div></dialog>
+
+<dialog id="dFiles" class="wide"><h2>Sonstige Dateien</h2><div id="fL"></div><p class="err" id="fE" role="alert"></p><div class="act"><label class="btn l">Datei hochladen<input id="fU" type="file" multiple aria-label="Datei hochladen"></label><button class="pri x">Schließen</button></div></dialog>
+<dialog id="dView"><h2 id="vT" style="overflow-wrap:anywhere"></h2><div id="vB"></div><div class="act"><a class="btn l" id="vA" target="_blank" rel="noopener">In neuem Tab öffnen</a><button class="pri x">Schließen</button></div></dialog>
+
+<dialog id="dPl"><form method="dialog"><h2 id="pT"></h2><label>Bezeichnung<select id="pK"></select></label><label id="pNL" hidden>Eigene Bezeichnung<input id="pN" maxlength="80" autocomplete="off" placeholder="z. B. Spanplatte weiß"></label>
+<div class="three"><label>Länge (mm)<input id="pL" type="number" inputmode="numeric" min="1" max="99999"></label><label>Breite (mm)<input id="pB" type="number" inputmode="numeric" min="1" max="99999"></label><label>Stärke (mm)<input id="pD" type="number" inputmode="decimal" step="any" min="0" max="999"></label></div>
+<label>Anzahl jetzt im Lager<input id="pQ" type="number" inputmode="numeric" min="0" max="9999"></label><p class="err" id="pE" role="alert"></p>
+<div class="act"><button type="button" class="txt l" id="pX">Löschen</button><button type="button" class="x">Abbrechen</button><button class="pri" id="pS">Speichern</button></div></form></dialog>
+
+<dialog id="dRest"><form method="dialog"><h2>Reststück einlagern</h2><p class="dim" id="rI" style="margin-bottom:14px"></p>
+<label>Woher kommt die angeschnittene Platte?<select id="rS"></select></label>
+<div class="two"><label>Restlänge (mm)<input id="rL" type="number" inputmode="numeric" min="1" max="99999"></label><label>Restbreite (mm)<input id="rB" type="number" inputmode="numeric" min="1" max="99999"></label></div><p class="err" id="rE" role="alert"></p>
+<div class="act"><button type="button" class="x">Abbrechen</button><button class="pri" id="rO">Einlagern</button></div></form></dialog>
+<div id="aM" role="menu" aria-label="Auftrag im Archiv" hidden><button role="menuitem" id="aX">Löschen</button></div>
+<dialog id="dDel" aria-labelledby="xT"><h2 id="xT">Wirklich löschen?</h2><p id="xI" style="overflow-wrap:anywhere"></p><div class="act"><button class="x">Abbrechen</button><button id="xO">OK</button></div></dialog>
+<dialog id="dCut" aria-labelledby="cxT"><h2 id="cxT" class="minus">Fehler beim Zuschnitt</h2><p id="cxI" style="margin-bottom:10px"></p><ul id="cxL"></ul><p id="cxP" style="margin-top:10px"></p><div class="act"><button class="x">Zurück und ändern</button><button class="pri" id="cxO">Trotzdem fertig berechnen</button></div></dialog>
+<dialog id="dPdf" aria-labelledby="pdT"><h2 id="pdT">Speichern geht in dieser Ansicht nicht</h2><p>Öffne die App in der großen Ansicht, melde dich mit deiner Nummer an und drücke dort noch einmal auf „Plan als PDF speichern“. Der Schnittplan ist dann schon offen.</p><p class="err" id="pdE" role="alert" style="margin-top:8px"></p><div class="act" style="flex-direction:column;align-items:stretch"><a class="btn" id="pdL" target="_blank" rel="noopener" style="background:var(--ink);color:#191b1c;justify-content:center">Zur großen Ansicht</a><button id="pdF">PDF beim Auftrag ablegen und hier ansehen</button><button class="x txt">Schließen</button></div></dialog>
+<div id="toast" role="status" popover="manual" hidden><span></span><button hidden>Rückgängig</button></div>
+
+<script src="standalone.js"></script>
+<script>{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PAL=['#5fa3dc','#e2835f','#7fbf8e','#e3c25f','#b08ad6','#e58bb0','#5fc2c0','#b99a78','#9fb04f','#8d95e8'];
+const DEF=['Planung','Vorbereitung','Fertigung','Montage','Kontrolle','Aufräumen'];
+const TABS=[['akt','Aktuelle Aufträge'],['alle','Alle Aufträge'],['archiv','Archiv'],['ausw','Auswertung'],['cut','Zuschnitt'],['lager','Lager'],['admin','Administrator']];
+/* Holzliste: Minuten je Teil */
+const MIN={s:5,b:5,l:10};
+/* Namen unter den Nummern auf der Anmeldeseite */
+const NAMES=Array.from({length:10},()=>'Max Mustermann');
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const obj=x=>x&&typeof x=='object'&&!Array.isArray(x);
+const merge=(a,b)=>{const r={...a};for(const k in b)r[k]=obj(b[k])?merge(obj(r[k])?r[k]:{},b[k]):b[k];return r};
+const live=o=>Object.entries(o||{}).filter(([,v])=>v);
+const load=(k,s=localStorage)=>{try{return JSON.parse(s.getItem(k))}catch{}};
+
+/* Speicher: docs = letzter Stand der Datenbank, q = noch nicht gespeicherte Änderungen */
+let dlP=Promise.resolve(null),docs={},q={},V={},cur=null,me=null,tab='akt',ev=null,ew=null,mw=null,md=null,col=null,assets=null,busy=false,localOnly=false,late=false,synced=false;
+const KEY='zeiterfassung2';
+{const s=load(KEY);if(s){docs=s.docs||{};q=s.q||{};cur=s.cur}
+ try{me=+sessionStorage.getItem('nr')||null}catch{}}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({docs,q,cur}))}catch{}};
+const build=()=>{V={...docs};for(const i in q)if(q[i].del)delete V[i];else V[i]=q[i].neu?q[i].p:merge(docs[i]||{},q[i].p)};
+const change=(id,p)=>{const o=q[id];q[id]=o&&!o.del?{neu:o.neu,p:merge(o.p,p)}:{neu:!docs[id]||!!o?.del,p};done()};
+const remove=id=>{q[id]={del:true};done()};
+const done=()=>{build();keep();draw();flush()};
+const note=()=>{$('note').textContent=localOnly?'Nur auf diesem Gerät gespeichert':late&&!synced?'Offline, wird später gespeichert':Object.keys(q).length&&col?'Speichert …':''};
+async function flush(){
+  if(busy||!col||localOnly)return;busy=true;
+  for(const id of Object.keys(q)){const o=q[id];if(!o)continue;
+    try{const r=col.doc(id);
+      if(o.del)await r.delete();else if(o.neu)await r.set(o.p);else await r.update(o.p);
+      if(o.del)delete docs[id];else docs[id]=o.neu?o.p:merge(docs[id]||{},o.p);
+      if(q[id]===o)delete q[id];else if(q[id]&&!q[id].del)q[id].neu=false;
+    }catch(e){
+      if(e?.code=='invalid_argument'&&!o.neu){delete q[id];say('Der Eintrag wurde auf einem anderen Gerät gelöscht.')}
+      else if(['invalid_argument','quota_exceeded','not_granted','capability_disabled'].includes(e?.code)){localOnly=true;break}
+      else break}
+  }
+  busy=false;build();keep();draw();
+  if(Object.keys(q).length&&!localOnly)setTimeout(flush,8000);
+}
+/* Aufträge aus der ersten Version (nur für ein Konto sichtbar) einmalig in den gemeinsamen Bereich übernehmen */
+async function takeOver(db,user){
+  try{const id=await user?.id();if(!id)return;
+    const alt=load('zeiterfassung1')?.q||{},p=db.collection('data/users/'+id),s=await p.get();
+    for(const d of s.docs){const x=d.data();if(x.mv||!['a','s'].includes(x.k))continue;
+      if(!V[d.id])change(d.id,alt[d.id]?.p?merge(x,alt[d.id].p):merge({},x));
+      await p.doc(d.id).update({mv:1})}
+  }catch{}
+}
+async function connect(){
+  const t=setTimeout(()=>{late=true;note()},10000);
+  const use=n=>Promise.resolve(window.claude?.use?.(n)).catch(()=>null);
+  dlP=use('downloads');use('assets').then(a=>{assets=a;up()});
+  const [db,user]=await Promise.all([use('db'),use('user')]);
+  if(!db){clearTimeout(t);localOnly=true;note();return}
+  col=db.collection('betrieb');let first=true;
+  col.onSnapshot(s=>{
+    if(s.metadata.fromCache&&s.docs.length<Object.keys(docs).length)return;
+    docs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+    if(!s.metadata.fromCache){clearTimeout(t);synced=true;late=false}
+    build();keep();draw();
+    if(first&&!s.metadata.fromCache){first=false;takeOver(db,user)}
+  },()=>{clearTimeout(t);localOnly=true;note()});
+  flush();
+}
+addEventListener('online',flush);
+
+/* Daten lesen */
+const steps=()=>{const m=new Map(DEF.map((n,i)=>['s'+(i+1),{id:'s'+(i+1),n,c:i}]));for(const i of Object.keys(V).sort())if(V[i].k=='s')m.set(i,{...V[i],id:i});m.set('app',{id:'app',n:'APP',off:true});return m};
+const kind=k=>Object.keys(V).filter(i=>V[i].k==k).map(i=>({...V[i],id:i}));
+const jobs=()=>kind('a').sort((a,b)=>b.c-a.c),mine=()=>jobs().filter(j=>!j.f&&j.m?.[me]).sort((a,b)=>b.m[me]-a.m[me]);
+const ents=j=>live(j.t).map(([id,e])=>({...e,id})).sort((a,b)=>a.a-b.a);
+const len=e=>Math.max(0,(e.b??Date.now())-e.a);
+const color=s=>s?.id=='app'?'#c9cecd':PAL[(Math.abs(s?.c|0))%PAL.length];
+const isMine=e=>e.w==null||e.w==me;
+const calc=j=>{const es=ents(j),st=steps(),by=new Map;let sum=0;for(const e of es){const l=len(e);sum+=l;by.set(e.s,(by.get(e.s)||0)+l)}
+  const plan=Math.max(1,j.p)*6e4,runs=es.filter(e=>e.b==null);
+  return{es,sum,plan,by,runs,run:runs.filter(isMine).pop(),step:es.filter(e=>e.s!='app'&&isMine(e)).pop()?.s,rows:[...by].map(([id,ms])=>({ms,n:st.get(id)?.n||'Unbekannt',c:color(st.get(id))}))}};
+/* Statistik: je Schritt gearbeitet, geplant und Unterschied */
+const stat=(j,k)=>{const st=steps(),pl=Object.fromEntries(live(j.pl)),has=Object.keys(pl).length>0;
+  const ids=[...st.keys(),...k.by.keys()].filter((i,x,a)=>a.indexOf(i)==x&&(pl[i]||k.by.has(i)));
+  const rows=ids.map(i=>{const ms=k.by.get(i)||0,p=(pl[i]||0)*6e4;return{n:st.get(i)?.n||'Unbekannt',c:color(st.get(i)),ms,p,d:has&&(ms||j.f)?p-ms:null}});
+  return{rows,has,d:has?rows.some(r=>r.d!=null)?rows.reduce((a,r)=>a+(r.d||0),0):null:k.sum||j.f?k.plan-k.sum:null}};
+const pc=x=>x>0&&x<.01?'<1 %':Math.round(x*100)+' %';
+const pcJ=k=>k.sum>k.plan?`<span class="minus">${pc(k.sum/k.plan)}</span>`:pc(k.sum/k.plan);
+const hmN=ms=>{const m=Math.round(ms/6e4);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')},hm=ms=>hmN(ms)+' h';
+const sg=d=>d==null?'–':Math.abs(d)<3e4?'±0:00 h':(d>0?'+':'−')+hm(Math.abs(d));
+const dl=d=>d==null||Math.abs(d)<3e4?sg(d):`<span class="${d>0?'plus':'minus'}">${sg(d)}</span>`;
+const hms=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+[s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};
+const segs=k=>{const w=Math.max(k.plan,k.sum);return k.rows.map(r=>`<i style="width:${r.ms/w*100}%;background:${r.c}"></i>`).join('')};
+const day=t=>new Date(t).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),clk=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const state=(j,k)=>k.run?'Du stempelst gerade':k.runs.length?'In Arbeit: '+k.runs.map(e=>'Nr. '+e.w).join(', '):k.sum>k.plan?'Über Plan':k.es.length?'Pausiert':'Offen';
+const job=()=>{const j=V[cur];return j?.k=='a'&&!j.f&&j.m?.[me]?{...j,id:cur}:null};
+const dot=(c,n)=>`<span class="s"><i class="dot" style="--c:${c}"></i>${E(n)}</span>`;
+/* Lager: q = eingelagert, davon ziehen die Aufträge ihre Platten ab */
+const size=p=>[p.l,p.b].filter(Boolean).join(' × ')+(p.l||p.b?' mm':'')+(p.d?(p.l||p.b?', ':'')+String(p.d).replace('.',',')+' mm stark':'');
+const used=id=>jobs().filter(j=>j.mat?.[id]?.q>0).map(j=>({j,q:j.mat[id].q}));
+const have=(p,not)=>p.q-used(p.id).filter(u=>u.j.id!=not).reduce((a,u)=>a+u.q,0);
+const plates=()=>kind('p').sort((a,b)=>(a.r?1:0)-(b.r?1:0)||a.n.localeCompare(b.n,'de')||(b.l||0)-(a.l||0));
+const pcs=n=>n+(n==1?' Platte':' Platten');
+
+/* Anzeige */
+const last={};
+const put=(id,h)=>{if(last[id]===h)return;const el=$(id),a=document.activeElement,key=el.contains(a)&&a.dataset.key;el.innerHTML=last[id]=h;if(key)[...el.querySelectorAll('[data-key]')].find(x=>x.dataset.key==key)?.focus()};
+const table=(j,k)=>{const s=stat(j,k);return`<thead><tr><th>Arbeitsschritt</th><th>Gesamtzeit</th><th>Geplant</th><th>Überzeit</th></tr></thead><tbody>${s.rows.map(r=>`<tr><td>${dot(r.c,r.n)}</td><td>${hm(r.ms)}</td><td>${r.p?hm(r.p):'<span class="dim">nicht geplant</span>'}</td><td>${dl(r.d)}</td></tr>`).join('')||'<tr><td colspan="4" class="dim">Noch keine Zeit erfasst.</td></tr>'}</tbody><tfoot><tr><td>Gesamt</td><td>${hm(k.sum)}</td><td>${hm(k.plan)}</td><td>${dl(s.d)}</td></tr></tfoot>`};
+const match=(j,t)=>!t||[j.n,j.kd,j.i].join(' ').toLowerCase().includes(t.trim().toLowerCase());
+function draw(){
+  note();$('login').hidden=!!me;
+  if(!me){const w={};for(const j of jobs())for(const e of ents(j))if(e.b==null&&e.w)w[e.w]=j.n;
+    put('nums',Array.from({length:10},(_,i)=>`<button data-key="${i+1}" aria-label="Nummer ${i+1}${NAMES[i]?', '+E(NAMES[i]):''}"><b>${i+1}</b>${NAMES[i]?`<em>${E(NAMES[i])}</em>`:''}<small>${w[i+1]?'läuft: '+E(w[i+1]):''}</small></button>`).join(''));return}
+  $('who').textContent='Nr. '+me+' · Wechseln';document.body.classList.toggle('akt',tab=='akt'||tab=='cut');
+  put('tabs',TABS.map(([i,n])=>`<button role="tab" data-key="${i}" aria-selected="${i==tab}">${n}</button>`).join(''));
+  for(const[i]of TABS)$('v-'+i).hidden=i!=tab;
+  ({akt:drawAkt,alle:drawAlle,archiv:drawArchiv,ausw:drawAusw,lager:drawLager,admin:drawAdmin,cut:drawCut})[tab]();
+}
+function drawList(){
+  const js=mine();if(!job())cur=js[0]?.id??null;
+  put('list',js.map(j=>{const k=calc(j);return`<button data-key="${E(j.id)}" aria-current="${j.id==cur}" class="${k.run?'on':''}"><span class="r"><span class="n">${E(j.n)}</span><span>${pcJ(k)}</span></span><small>${E(state(j,k))}</small><span class="bar">${segs(k)}</span></button>`}).join('')||'<p>Deine Leiste ist leer.</p>');
+}
+function drawAkt(){
+  drawList();
+  const j=job();$('empty').hidden=!!j;$('job').hidden=!j;if(!j)return;
+  const k=calc(j),st=steps(),e=k.run,mat=live(j.mat).map(([,m])=>m.q+' × '+m.n).join(', ');
+  $('name').textContent=j.n;$('info').textContent=[j.kd,j.i,mat&&'Material: '+mat].filter(Boolean).join('\n');
+  $('files').textContent='Sonstige Dateien'+(count(j)?' ('+count(j)+')':'');
+  $('clock').textContent=hms(e?len(e):k.es.filter(x=>x.w==me).reduce((a,x)=>a+len(x),0));
+  $('step').innerHTML=e?`<i class="dot" style="--c:${color(st.get(e.s))}"></i>${E(st.get(e.s)?.n)} läuft`:k.es.length?'Du stempelst gerade nicht, deine Zeit in diesem Auftrag':'Noch nicht gestartet';
+  $('bar').innerHTML=segs(k)+(k.sum>k.plan?`<b id="mark" style="left:${k.plan/k.sum*100}%"></b>`:'');
+  $('bar').setAttribute('aria-label',k.rows.map(r=>r.n+' '+hm(r.ms)).join(', ')||'Noch keine Zeit');
+  $('pct').innerHTML=pcJ(k);
+  $('sum').innerHTML=`<b>${hm(k.sum)}</b> von ${hm(k.plan)} geplant, ${k.sum>k.plan?`<b>${hm(k.sum-k.plan)}</b> über Plan`:`noch <b>${hm(k.plan-k.sum)}</b>`}`;
+  put('oth',k.runs.filter(x=>x!==e&&!isMine(x)).map(x=>`<div><i class="dot" style="--c:${color(st.get(x.s))}"></i><span><b>Nr. ${E(x.w)}</b> arbeitet auch hier: ${E(st.get(x.s)?.n)}</span></div>`).join(''));
+  $('stop').disabled=!e;put('st1',table(j,k));
+}
+function drawAlle(){
+  const all=jobs().filter(j=>!j.f),js=all.filter(j=>match(j,$('qA').value));
+  put('lA',js.map(j=>{const k=calc(j),in_=j.m?.[me];return`<button class="row" data-key="${E(j.id)}"><b>${E(j.n)}</b><small>${E(j.kd||'Ohne Kunde')}</small><small>${E(state(j,k))}, ${hmN(k.sum)} von ${hm(k.plan)}</small><span class="x2 ${in_?'go':''}">${in_?'✓ In deiner Leiste':'In meine Leiste'}</span></button>`}).join('')||`<p class="hint">${all.length?'Kein Auftrag passt zu deiner Suche.':'Noch keine Aufträge. Lege mit „+ Neuer Auftrag“ den ersten an.'}</p>`);
+}
+function drawArchiv(){
+  const all=jobs().filter(j=>j.f).sort((a,b)=>b.f-a.f),js=all.filter(j=>match(j,$('qR').value));
+  put('lR',js.map(j=>{const k=calc(j),d=k.plan-k.sum;return`<div class="ar"><button class="row" data-key="${E(j.id)}" data-a="ev"><b><span class="tick">✓</span> ${E(j.n)}</b><small>${E(j.kd||'Ohne Kunde')}</small><small>Abgeschlossen ${new Date(j.f).toLocaleDateString('de-DE')}, ${hmN(k.sum)} von ${hm(k.plan)}</small><span class="x2">${dl(d)}</span></button><button data-id="${E(j.id)}" data-a="files">Dateien${count(j)?' ('+count(j)+')':''}</button><button data-id="${E(j.id)}" data-a="open">Wieder öffnen</button></div>`}).join('')||`<p class="hint">${all.length?'Nichts im Archiv passt zu deiner Suche.':'Noch leer. Abgeschlossene Aufträge landen hier.'}</p>`);
+}
+function drawAusw(){
+  const js=jobs();if(!js.some(j=>j.id==ev))ew=null,ev=js.find(j=>j.id==cur)?.id??js[0]?.id;
+  $('aN').hidden=!!js.length;$('aB').hidden=!js.length;
+  put('aS',[[0,'Aktuell'],[1,'Archiv']].map(([f,n])=>{const a=js.filter(j=>!!j.f==!!f);return a.length?`<optgroup label="${n}">${a.map(j=>`<option value="${E(j.id)}">${E(j.n)}${j.kd?', '+E(j.kd):''}</option>`).join('')}</optgroup>`:''}).join(''));
+  if(!js.length)return;$('aS').value=ev;
+  const full={...V[ev],id:ev},all=calc(full),st=steps(),w=new Map;for(const e of all.es)w.set(e.w??0,(w.get(e.w??0)||0)+len(e));
+  if(ew!=null&&!w.has(ew))ew=null;
+  $('wL').hidden=!w.size;put('wF',w.size?chip('',ew==null,'Alle',hm(all.sum))+[...w].sort((a,b)=>a[0]-b[0]).map(([n,ms])=>chip(n,ew===n,n?'Nr. '+n:'Ohne Nr.',hm(ms),all.runs.some(e=>(e.w??0)===n))).join(''):'');
+  const j=ew==null?full:{...full,t:Object.fromEntries(all.es.filter(e=>(e.w??0)===ew).map(e=>[e.id,e]))},k=calc(j),rows=k.rows.filter(r=>r.ms>0).sort((x,y)=>y.ms-x.ms);
+  $('aI').textContent=ew==null?`${hm(k.sum)} gearbeitet, ${hm(k.plan)} geplant`:`${ew?'Nr. '+ew:'Ohne Nummer'} hat hier ${hm(k.sum)} gearbeitet, das sind ${pc(all.sum?k.sum/all.sum:0)} der gesamten Arbeitszeit.`;
+  $('pie').hidden=!rows.length;$('pieBox').style.display=rows.length?'':'block';
+  let at=0;if(rows.length)$('pie').style.background='conic-gradient('+rows.map(r=>{const f=at;at+=r.ms/k.sum*100;return`${r.c} ${f}% ${at}%`}).join(',')+')';
+  $('pie').setAttribute('aria-label',rows.map(r=>r.n+' '+hm(r.ms)).join(', '));put('st2',ew==null?table(j,k):simple(['Arbeitsschritt','Gesamtzeit'],rows.map(r=>[dot(r.c,r.n),hm(r.ms)]),['Gesamt',hm(k.sum)]));$('copy').hidden=ew!=null;
+  $('entC').textContent=k.es.length?'('+k.es.length+')':'';
+  put('ents',[...k.es].reverse().map(x=>`<button data-key="${E(x.id)}"><i class="dot" style="--c:${color(st.get(x.s))}"></i><span>${E(st.get(x.s)?.n||'Unbekannt')}${x.w?', Nr. '+E(x.w):''}</span><small>${day(x.a)}, ${clk(x.a)} bis ${x.b==null?'jetzt':clk(x.b)}</small><span class="d">${hm(len(x))}</span></button>`).join('')||'<p class="hint">Noch keine Einträge.</p>');
+}
+const chip=(v,on,t,sub,run)=>`<button data-key="${v}" aria-pressed="${!!on}" class="${run?'on':''}">${E(t)}${sub?`<small>${E(sub)}</small>`:''}</button>`;
+const simple=(h,rows,foot)=>`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>${foot?`<tfoot><tr>${foot.map(c=>`<td>${c}</td>`).join('')}</tr></tfoot>`:''}`;
+/* Administrator: Zeit eines Tages, Einträge über Mitternacht werden aufgeteilt */
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const span=d=>{const[y,m,t]=d.split('-').map(Number);return[+new Date(y,m-1,t),+new Date(y,m-1,t+1)]};
+const inDay=(e,[a,b])=>Math.max(0,Math.min(e.b??Date.now(),b)-Math.max(e.a,a));
+/* Auftragskarten: je offenem Auftrag Tage × Nummern */
+let ak=null;
+function drawCards(){
+  const js=jobs().filter(j=>!j.f),j=ak&&V[ak]?.k=='a'&&!V[ak].f?{...V[ak],id:ak}:null;if(!j)ak=null;
+  if(!j){put('aK',js.map(j=>{const k=calc(j);return`<button class="row" data-ak="${E(j.id)}" data-key="k${E(j.id)}"><b>${E(j.n)}</b><small>${E(j.kd||'Ohne Kunde')}</small><small>${E(state(j,k))}, ${hmN(k.sum)} von ${hm(k.plan)}</small><span class="x2">Karte ansehen</span></button>`}).join('')||'<p class="hint">Noch keine Aufträge unter „Alle Aufträge“.</p>');return}
+  const d=new Map,cols=new Set;
+  for(const e of ents(j)){const end=e.b??Date.now(),s=new Date(e.a);let x=new Date(s.getFullYear(),s.getMonth(),s.getDate());
+    while(+x<end){const id=iso(x),ms=inDay(e,span(id));if(ms){const w=e.w??0;cols.add(w);const r=d.get(id)||new Map;r.set(w,(r.get(w)||0)+ms);d.set(id,r)}x=new Date(x.getFullYear(),x.getMonth(),x.getDate()+1)}}
+  const ns=[...Array.from({length:10},(_,i)=>i+1),...(cols.has(0)?[0]:[])],days=[...d.keys()].sort(),sumD=id=>[...d.get(id).values()].reduce((a,b)=>a+b,0);
+  const cell=ms=>ms?hm(ms):'<span class="dim">–</span>';
+  const rows=days.map(id=>{const r=d.get(id),[y,m,t]=id.split('-').map(Number);return[new Date(y,m-1,t).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}),...ns.map(n=>cell(r.get(n))),hm(sumD(id))]});
+  const foot=['Gesamt',...ns.map(n=>cell(days.reduce((a,id)=>a+(d.get(id).get(n)||0),0))),hm(days.reduce((a,id)=>a+sumD(id),0))];
+  put('aK',`<button class="txt" data-ak="" data-key="kback" style="margin:14px 0 4px;padding:0 10px 0 0">‹ Alle Auftragskarten</button><div class="sec"><h2 style="overflow-wrap:anywhere">${E(j.n)}${j.kd?' <span class="dim" style="font-weight:400">'+E(j.kd)+'</span>':''}</h2></div>`+(days.length?`<div class="scroll"><table>${simple(['Tag',...ns.map(n=>n?'Nr. '+n:'Ohne Nr.'),'Gesamt'],rows)}</table></div>`:'<p class="hint">An diesem Auftrag wurde noch nicht gestempelt.</p>'));
+}
+function drawAdmin(){drawCards();
+  const today=iso(new Date),d=md||today,sp=span(d),st=steps(),js=jobs();if(document.activeElement!=$('mD'))$('mD').value=d;$('dN').disabled=d>=today;
+  const W10=Array.from({length:10},(_,i)=>({n:i+1,ms:0,run:null,by:new Map}));let none=0;
+  for(const j of js)for(const e of ents(j)){const w=W10[e.w-1],ms=inDay(e,sp);if(!w){none+=ms;continue}if(e.b==null)w.run={j,e};if(ms){w.ms+=ms;w.by.set(j.id,(w.by.get(j.id)||0)+ms)}}
+  put('mF',chip('',!mw,'Alle','Übersicht')+W10.map(w=>chip(w.n,mw==w.n,String(w.n),[NAMES[w.n-1],w.run&&'läuft'].filter(Boolean).join(' · '),!!w.run)).join(''));
+  const dn=d==today?'heute':'am '+new Date(sp[0]).toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}),jl=(j,t)=>`<button class="txt" style="color:var(--ink);padding:0;text-align:left;overflow-wrap:anywhere" data-ev="${E(j.id)}" data-key="${E(t+j.id)}">${E(j.n)}</button>`;
+  if(!mw){
+    const run=W10.filter(w=>w.run);$('mNow').innerHTML=run.length?run.map(w=>`<b>Nr. ${w.n}</b> stempelt gerade: ${E(w.run.j.n)}, ${E(st.get(w.run.e.s)?.n)}`).join('<br>'):'<span class="dim">Gerade stempelt niemand.</span>';
+    $('mT').textContent='Aufträge '+dn;const by=js.map(j=>{const o=new Map;let ms=0;for(const e of ents(j)){const m=inDay(e,sp);if(m){ms+=m;o.set(e.w??0,1)}}return{j,ms,o}}).filter(x=>x.ms).sort((a,b)=>b.ms-a.ms);
+    put('mTab',simple(['Auftrag','Mitarbeiter','Zeit am Tag'],by.length?by.map(x=>[jl(x.j,'t'),[...x.o.keys()].sort((a,b)=>a-b).map(n=>n?'Nr. '+E(n):'Ohne Nr.').join(', '),hm(x.ms)]):[['<span class="dim">An diesem Tag wurde nicht gestempelt.</span>','','']],['Gesamt','',hm(by.reduce((a,x)=>a+x.ms,0))]));put('mJobs','');return}
+  const w=W10[mw-1];
+  $('mNow').innerHTML=w.run?`<b>Nr. ${mw}</b> stempelt gerade: ${E(w.run.j.n)}, ${E(st.get(w.run.e.s)?.n)}, seit ${clk(w.run.e.a)} Uhr`:`<span class="dim">Nr. ${mw} stempelt gerade nicht.</span>`;
+  $('mT').textContent='Nr. '+mw+' '+dn;
+  put('mTab',simple(['Auftrag','Zeit am Tag'],w.by.size?[...w.by].sort((a,b)=>b[1]-a[1]).map(([i,ms])=>[jl({...V[i],id:i},'t'),hm(ms)]):[['<span class="dim">An diesem Tag nicht gestempelt.</span>','']],['Gesamt',hm(w.ms)]));
+  put('mJobs','');
+}
+function drawLager(){
+  const ps=plates(),t=$('qL').value.trim().toLowerCase();let sum=0;for(const p of ps)sum+=Math.max(0,have(p));
+  $('lSum').textContent=ps.length?pcs(sum)+' im Lager':'';
+  const js=ps.map(p=>({p,u:used(p.id)})).filter(({p,u})=>!t||[p.n,size(p),...u.map(x=>x.j.n)].join(' ').toLowerCase().includes(t));
+  put('lL',js.map(({p,u})=>{const h=have(p);return`<div class="pl"><div class="q ${h<0?'minus':''}">${h<0?-h:h}<small>${h<0?'fehlen':h==0?'nichts mehr da':'im Lager'}</small></div><div><b>${E(p.n)}</b>${p.r?' <span class="dim">Reststück</span>':''}<div class="dim">${E(size(p)||'Ohne Maße')}</div>${p.von?`<div class="dim">Rest aus: ${E(p.von)}</div>`:''}${u.length?`<ul>${u.map(x=>`<li>${x.j.f?'<span class="tick">✓</span> verbraucht':'gebraucht'} für <span style="color:var(--ink)">${E(x.j.n)}</span>: ${pcs(+x.q)}</li>`).join('')}</ul>`:''}</div><div class="a"><button data-id="${E(p.id)}" data-a="rest" data-key="r${E(p.id)}">Reststück</button><button data-id="${E(p.id)}" data-a="edit" data-key="e${E(p.id)}">Bearbeiten</button></div></div>`}).join('')||`<p class="hint">${ps.length?'Keine Platte passt zu deiner Suche.':'Noch keine Platten im Lager. Drücke „Platte hinzufügen“.'}</p>`);
+}
+let tt;function say(m,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!undo;const off=()=>{try{t.hidePopover()}catch{}t.hidden=true};off();b.onclick=()=>{off();undo()};t.hidden=false;try{t.showPopover()}catch{}clearTimeout(tt);tt=setTimeout(off,undo?8000:4000)}
+const go2=t=>{if(t=='admin'&&tab!=t)mw=md=null;tab=t;draw();document.querySelector('main').scrollTop=0};
+
+/* Anmelden */
+let hashed=false;
+const login=n=>{me=n;try{n?sessionStorage.setItem('nr',n):sessionStorage.removeItem('nr')}catch{}if(n){cur=mine().find(j=>calc(j).run)?.id??mine()[0]?.id??null;tab=cur?'akt':'alle';const h=/^#cut-([\w-]+)$/.exec(location.hash)?.[1];if(h&&!hashed&&mine().some(j=>j.id==h)){cur=h;tab='cut'}hashed=true}$('qA').value=$('qR').value=$('qL').value='';draw();
+  const w=n&&drafts[n];if(w){delete drafts[n];if(!w.id||V[w.id]){W=w;drawWiz();show('dJob')}}};
+$('nums').onclick=e=>{const b=e.target.closest('[data-key]');if(b)login(+b.dataset.key)};
+$('who').onclick=()=>login(null);
+$('tabs').onclick=e=>{const b=e.target.closest('[data-key]');if(b)go2(b.dataset.key)};
+$('find').onclick=()=>go2('alle');
+for(const i of['qA','qR','qL'])$(i).oninput=()=>draw();
+$('list').onclick=e=>{const b=e.target.closest('[data-key]');if(b){cur=b.dataset.key;keep();go2(tab=='cut'?'cut':'akt')}};
+$('lA').onclick=e=>{const b=e.target.closest('[data-key]');if(!b)return;const id=b.dataset.key;cur=id;if(!V[id].m?.[me]){change(id,{m:{[me]:Date.now()}});say('„'+V[id].n+'“ ist jetzt in deiner Leiste.')}go2('akt')};
+$('lR').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.dataset.id||b.dataset.key;if(b.dataset.a=='ev'){ev=id;ew=null;go2('ausw')}else if(b.dataset.a=='files')filesDlg(id);else{change(id,{f:null});say('„'+V[id].n+'“ ist wieder offen.')}};
+
+/* Zeit: jede Nummer stempelt immer nur an einem Auftrag */
+const close=(j,t,all)=>Object.fromEntries(ents(j).filter(e=>e.b==null&&(all||isMine(e))).map(e=>[e.id,{b:Math.max(t,e.a)}]));
+const go=s=>{const j=job();if(!j)return;if(calc(j).run?.s==s)return;const t=Date.now();
+  for(const o of jobs())if(o.id!=j.id&&ents(o).some(e=>e.b==null&&e.w==me)){change(o.id,{t:close({...o,t:Object.fromEntries(live(o.t).filter(([,e])=>e.w==me))},t)});say('„'+o.n+'“ wurde für dich gestoppt.')}
+  change(cur,{t:{...close(j,t),[uid('z')]:{s,a:t,b:null,w:me}}})};
+$('stop').onclick=()=>change(cur,{t:close(job(),Date.now())});
+/* Weiter: laufenden Schritt abschließen, Auswahl öffnen, die Zeit bis zum OK zählt als APP */
+$('cont').onclick=()=>{go('app');$('start').click()};
+$('fin').onclick=()=>{const id=cur,j=job(),t=Date.now(),c=close(j,t,true);change(id,{f:t,t:c});say('„'+j.n+'“ ist abgeschlossen und im Archiv.',()=>{change(id,{f:null,t:Object.fromEntries(Object.keys(c).map(i=>[i,{b:null}]))});cur=id;draw()})};
+
+
+/* Dialoge */
+let ctx={};
+const opts=(sel,val,neu)=>{const st=[...steps().values()].filter(s=>!s.off||s.id==val);sel.innerHTML=st.map(s=>`<option value="${E(s.id)}">${E(s.n)}</option>`).join('')+(neu?'<option value="+">Neuer Arbeitsschritt …</option>':'');if(val&&st.some(s=>s.id==val))sel.value=val};
+const newStep=n=>{const id=uid('s');change(id,{k:'s',n,c:steps().size-1});return id};
+const show=(d,c={})=>{ctx[d]=c;for(const e of $(d).querySelectorAll('.err'))e.textContent='';if(!$(d).open)$(d).showModal()};
+for(const b of document.querySelectorAll('.x'))b.onclick=()=>b.closest('dialog').close();
+
+$('edit').onclick=()=>wiz(cur);$('add').onclick=()=>wiz();
+$('eval').onclick=()=>{ev=cur;ew=null;go2('ausw')};$('aS').onchange=()=>{ev=$('aS').value;ew=null;draw()};
+$('wF').onclick=e=>{const b=e.target.closest('[data-key]');if(b){ew=b.dataset.key===''?null:+b.dataset.key;draw()}};
+$('aK').onclick=e=>{const b=e.target.closest('[data-ak]');if(b){ak=b.dataset.ak||null;draw()}};
+$('aT').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;for(const x of $('aT').children)x.setAttribute('aria-selected',x===b);$('aG').hidden=b.dataset.t!='g';$('aK').hidden=b.dataset.t!='k'};
+$('mF').onclick=e=>{const b=e.target.closest('[data-key]');if(b){mw=+b.dataset.key||null;draw()}};
+$('v-admin').addEventListener('click',e=>{const b=e.target.closest('[data-ev]');if(b){ev=b.dataset.ev;ew=mw&&ents(V[ev]).some(x=>x.w==mw)?mw:null;go2('ausw')}});
+const setDay=d=>{const t=iso(new Date);md=!d||d>=t?null:d;$('mD').value=md||t;draw()},move=n=>{const[y,m,t]=(md||iso(new Date)).split('-').map(Number);setDay(iso(new Date(y,m-1,t+n)))};
+$('mD').onchange=()=>setDay($('mD').value);$('dP').onclick=()=>move(-1);$('dN').onclick=()=>move(1);
+
+$('start').onclick=()=>{const k=calc(job());$('sT').textContent=k.run&&k.run.s!='app'?'Arbeitsschritt wechseln':'Arbeitsschritt auswählen';opts($('sS'),k.step,true);$('sN').value='';$('sNL').hidden=$('sS').value!='+';show('dStart')};
+$('sS').onchange=()=>{$('sNL').hidden=$('sS').value!='+';if($('sS').value=='+')$('sN').focus()};
+$('sO').onclick=e=>{e.preventDefault();let s=$('sS').value;if(s=='+'){const n=$('sN').value.trim();if(!n)return $('sE').textContent='Gib dem Arbeitsschritt einen Namen.';s=newStep(n)}remDlg(s);$('dStart').close()};
+/* Vor dem Start: Restzeit für den gewählten Schritt anzeigen, erst OK startet die Zeit */
+const remDlg=s=>{const j=job(),k=calc(j),n=steps().get(s)?.n||'Unbekannt',p=(+j.pl?.[s]||0)*6e4,w=k.by.get(s)||0;
+  $('rmT').textContent=n;
+  $('rmI').innerHTML=!p?`Für diesen Bereich ist keine Zeit geplant. Bisher gearbeitet: <b>${hm(w)}</b>.`:w>p?`Für diesen Bereich ist die geplante Zeit schon um <b class="minus">${hm(w-p)}</b> überschritten.`:`Für diesen Bereich bleiben dir noch <b>${hm(p-w)}</b> Bearbeitungszeit, von ${hm(p)} geplant.`;
+  show('dRem',{s})};
+$('rmO').onclick=e=>{e.preventDefault();go(ctx.dRem.s);$('dRem').close()};
+
+const loc=t=>{const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,19)};
+const entDlg=id=>{const j=V[ev],x=j.t?.[id],t=Date.now(),w=x?x.w??0:me;$('eT').textContent=x?'Zeiteintrag bearbeiten':'Zeit nachtragen';
+  $('eW').innerHTML=(w?'':'<option value="0">Ohne Nummer</option>')+Array.from({length:10},(_,i)=>`<option value="${i+1}">Nr. ${i+1}</option>`).join('');$('eW').value=w;
+  opts($('eS'),x?.s||calc(j).step);$('eA').value=loc(x?x.a:t-36e5);$('eB').value=x?x.b==null?'':loc(x.b):loc(t);$('eBL').hidden=!!x&&x.b==null;$('eD').hidden=!x;show('dEnt',{id,j:ev,run:!!x&&x.b==null})};
+$('late').onclick=()=>entDlg();
+$('st1T').onclick=()=>{const o=$('st1').hidden;$('st1').hidden=!o;$('st1T').setAttribute('aria-expanded',o);$('st1A').textContent=o?'▾':'▸'};
+$('statT').onclick=()=>{const o=$('st2').hidden;$('st2').hidden=!o;$('statT').setAttribute('aria-expanded',o);$('statA').textContent=o?'▾':'▸'};
+$('entT').onclick=()=>{const o=$('ents').hidden;$('ents').hidden=!o;$('entT').setAttribute('aria-expanded',o);$('entA').textContent=o?'▾':'▸'};
+$('ents').onclick=e=>{const b=e.target.closest('[data-key]');if(b)entDlg(b.dataset.key)};
+$('eO').onclick=e=>{e.preventDefault();const c=ctx.dEnt,old=V[c.j]?.t?.[c.id],read=(i,o)=>o!=null&&loc(o)==$(i).value?o:new Date($(i).value).getTime();
+  const a=read('eA',old?.a),b=c.run?old?.b??null:read('eB',old?.b);
+  if(!a||(!c.run&&!b))return $('eE').textContent='Gib Datum und Uhrzeit vollständig an.';
+  if((b??Date.now())<=a)return $('eE').textContent=c.run?'Der Beginn darf nicht in der Zukunft liegen.':'„Bis“ muss nach „Von“ liegen.';
+  $('dEnt').close();change(c.j,{t:{[c.id||uid('z')]:{s:$('eS').value,a,b,w:+$('eW').value||null}}})};
+$('eD').onclick=()=>{const{id,j}=ctx.dEnt,o=V[j].t[id];$('dEnt').close();change(j,{t:{[id]:null}});say('Zeiteintrag gelöscht',()=>change(j,{t:{[id]:o}}))};
+
+const drawSteps=()=>$('steps').innerHTML=[...steps().values()].filter(s=>!s.off).map(s=>`<div class="sr" data-s="${E(s.id)}"><button data-a="c" aria-label="Farbe von ${E(s.n)} wechseln"><i style="--c:${color(s)}"></i></button><input value="${E(s.n)}" aria-label="Name" maxlength="50"><button data-a="x" aria-label="${E(s.n)} entfernen">×</button></div>`).join('');
+const setStep=(id,p)=>{const s=steps().get(id);change(id,{k:'s',n:s.n,c:s.c,off:!!s.off,...p})};
+$('sA').onclick=()=>{$('dStart').close('steps');drawSteps();show('dSteps')};
+const appRuns=()=>me&&job()&&!document.querySelector('dialog[open]')&&calc(job()).run?.s=='app';
+$('dStart').addEventListener('close',()=>{if(appRuns())change(cur,{t:close(job(),Date.now())})});
+$('dRem').addEventListener('close',()=>{if(appRuns())change(cur,{t:close(job(),Date.now())})});
+$('dSteps').addEventListener('close',()=>{if(appRuns())$('start').click()});
+$('steps').onchange=e=>{const n=e.target.value.trim(),id=e.target.closest('.sr').dataset.s;if(n)setStep(id,{n});else e.target.value=steps().get(id).n};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.sr').dataset.s;
+  if(b.dataset.a=='c'){setStep(id,{c:(steps().get(id).c+1)%PAL.length});b.firstChild.style.setProperty('--c',color(steps().get(id)))}else{setStep(id,{off:true});drawSteps()}};
+$('nA').onclick=()=>{const n=$('nS').value.trim();if(n){newStep(n);$('nS').value='';drawSteps()}$('nS').focus()};
+$('nS').onkeydown=e=>{if(e.key=='Enter')$('nA').click()};
+
+/* Dateien: Fotos, PDF und Text liegen im Dateispeicher, im Auftrag steht nur der Verweis */
+const TYP={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',csv:'text/csv',txt:'text/plain'};
+const ACC=Object.keys(TYP).map(x=>'.'+x).join(',');$('fU').accept=ACC;
+const blob=f=>/^[\w-]+$/.test(f.id)?(window.standaloneUrl?window.standaloneUrl(f.id):'/_blob/'+f.id):'';
+const count=j=>live(j.d).length+(j.hl?1:0);
+let ups=0;
+const up=()=>{$('fU').disabled=!assets||ups>0;const w=$('wU');if(w)w.disabled=!assets||ups>0;$('jS').disabled=ups>0};
+async function send(fs,err,add){
+  err.textContent='';const bad=[];ups++;up();
+  for(const f of fs){const x=f.name.split('.').pop().toLowerCase(),type=TYP[x];
+    if(!type){bad.push(/^xls/.test(x)?`„${f.name}“: Excel-Listen lädst du beim Auftrag unter „Holzliste“ hoch.`:`„${f.name}“ kann hier nicht gespeichert werden. Möglich sind PDF, Fotos (JPG, PNG), Videos (MP4) und Textdateien.`);continue}
+    if(f.size>32*1048576){bad.push(`„${f.name}“ ist größer als 32 MB.`);continue}
+    err.textContent=`„${f.name}“ wird hochgeladen …`;
+    try{const r=await assets.upload(f,{type});add(uid('d'),{id:r.id,n:f.name.slice(0,120),y:r.contentType||type,s:r.sizeBytes})}
+    catch(e){bad.push(e?.code=='unsupported_type'?e.message:e?.code=='quota_or_state'?'Der Dateispeicher ist voll. Lösche Dateien, die du nicht mehr brauchst.':`„${f.name}“ konnte nicht hochgeladen werden. Versuche es noch einmal.`)}
+  }
+  err.textContent=bad.join(' ');ups--;up();
+}
+const wipe=ids=>{for(const i of ids)assets?.delete(i).catch(()=>{})};
+const fileRows=(d,hl,del)=>(hl?`<div class="fl"><button type="button" data-f="hl"><span class="ic">XLS</span><span>${E(hl.n)}<br><small class="dim">Holzliste</small></span></button></div>`:'')+live(d).map(([k,f])=>`<div class="fl"><button type="button" data-f="${E(k)}">${/^image/.test(f.y)?`<img src="${blob(f)}" alt="" loading="lazy">`:`<span class="ic">${f.y=='application/pdf'?'PDF':/^video/.test(f.y)?'Video':'Text'}</span>`}<span>${E(f.n)}</span></button>${del?`<button type="button" class="txt" data-x="${E(k)}" aria-label="${E(f.n)} löschen">Löschen</button>`:''}</div>`).join('');
+const drawFiles=()=>{const j=V[ctx.dFiles.id];$('fL').innerHTML=fileRows(j.d,j.hl,true)||'<p class="hint">Noch keine Dateien. Lade Pläne, Fotos oder andere Unterlagen hoch.</p>';up()};
+const filesDlg=id=>{ctx.dFiles={id};drawFiles();show('dFiles',{id});if(!assets)$('fE').textContent='Hochladen ist gerade nicht möglich. Vorhandene Dateien kannst du ansehen.'};
+$('files').onclick=()=>filesDlg(cur);
+$('fU').onchange=async()=>{const fs=[...$('fU').files],id=ctx.dFiles.id;$('fU').value='';await send(fs,$('fE'),(k,f)=>{change(id,{d:{[k]:f}});if(ctx.dFiles.id==id)drawFiles()})};
+$('fL').onclick=e=>{const id=ctx.dFiles.id,j=V[id],o=e.target.closest('[data-f]'),x=e.target.closest('[data-x]');
+  if(o)view(o.dataset.f=='hl'?j.hl:j.d[o.dataset.f],o.dataset.f=='hl');
+  if(x){const k=x.dataset.x,f=j.d[k];if(x.dataset.ok){change(id,{d:{[k]:null}});wipe([f.id]);drawFiles()}else{x.dataset.ok=1;x.textContent='Endgültig löschen?';x.style.color='var(--minus)'}}};
+const libs={};const lib=(u,t)=>libs[u]??=new Promise((r,n)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=()=>{delete libs[u];n(new Error('lib'))};document.head.append(s)});
+const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
+let vn=0;
+async function view(f,hl){
+  const n=++vn,b=$('vB');$('vT').textContent=f.n;$('vA').hidden=!!hl;b.textContent='';if(!hl)$('vA').href=blob(f);show('dView');
+  if(hl){const rs=(f.z||[]).map(r=>r.split('\t'));b.innerHTML=`<p class="dim" style="margin-bottom:12px">${+f.s} Seiten, ${+f.b} Böden, ${+f.l} Lamellos</p><div class="scroll"><table><tbody>${rs.map(r=>`<tr>${r.map(c=>`<td>${E(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;return}
+  if(/^image/.test(f.y)){const i=new Image;i.alt=f.n;i.onerror=()=>b.textContent='Das Bild konnte nicht geladen werden.';i.src=blob(f);b.append(i);return}
+  if(/^video/.test(f.y)){const v=document.createElement('video');v.controls=true;v.style.width='100%';v.src=blob(f);b.append(v);return}
+  b.textContent='Wird geladen …';
+  try{
+    if(f.y!='application/pdf'){const t=await(await fetch(blob(f))).text();if(n!=vn)return;b.innerHTML='<pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0"></pre>';b.firstChild.textContent=t;return}
+    await lib(CDN+'pdf.js/3.11.174/pdf.min.js');await lib(CDN+'pdf.js/3.11.174/pdf.worker.min.js');
+    const r=await fetch(blob(f));if(!r.ok)throw 0;const d=await pdfjsLib.getDocument({data:await r.arrayBuffer(),isEvalSupported:false}).promise;if(n!=vn)return;b.textContent='';
+    for(let i=1;i<=d.numPages&&n==vn;i++){const p=await d.getPage(i),v0=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(3,Math.max(1,b.clientWidth/v0.width)*Math.min(2,devicePixelRatio||1))}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;c.setAttribute('role','img');c.setAttribute('aria-label',f.n+', Seite '+i);b.append(c);await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise}
+  }catch{if(n==vn)b.textContent='Die Datei lässt sich hier nicht anzeigen. Öffne sie in einem neuen Tab.'}
+}
+$('dView').addEventListener('close',()=>{vn++;$('vB').textContent=''});
+
+/* Holzliste aus Excel: Teile je Spalte zählen */
+function readList(X,wb){
+  const pat={s:/^seite/i,b:/^b(ö|oe)den|^boden/i,l:/lamell/i},txt=c=>c==null||c.v==null?'':String(c.w??c.v).normalize('NFC').trim(),raw=c=>typeof c?.v=='number'&&/^[-\d.,\s]*$/.test(c.w??'')?String(+c.v.toFixed(3)):txt(c);
+  let hit;for(const nm of wb.SheetNames){const ws=wb.Sheets[nm];if(!ws?.['!ref'])continue;const R=X.utils.decode_range(ws['!ref']);R.e.r=Math.min(R.e.r,R.s.r+4999);R.e.c=Math.min(R.e.c,R.s.c+59);
+    const at=(r,c)=>ws[X.utils.encode_cell({r,c})];let h=null;
+    for(let r=R.s.r;r<=Math.min(R.e.r,R.s.r+30)&&!h;r++){const m={};for(let c=R.s.c;c<=R.e.c;c++)for(const k in pat)if(m[k]==null&&pat[k].test(txt(at(r,c))))m[k]=c;if(Object.keys(m).length>1)h={r,m}}
+    if(h||!hit)hit={R,at,h};if(h)break}
+  if(!hit)return null;
+  const{R,at,h}=hit,m=h?.m||{s:R.s.c,b:R.s.c+1,l:R.s.c+2},o={s:0,b:0,l:0},z=[];let mass=false,ch=0;
+  for(let r=R.s.r;r<=R.e.r;r++){const row=[];for(let c=R.s.c;c<=R.e.c;c++)row.push(raw(at(r,c)).replace(/[\t\n\r]+/g,' ').slice(0,60));
+    if(!row.some(Boolean))continue;const ln=row.join('\t');if(z.length<400&&(ch+=ln.length)<60000)z.push(ln);
+    if(h&&r<=h.r||row.some(x=>/^(summe|gesamt|total)\b/i.test(x)))continue;
+    for(const k in m){const c=at(r,m[k]),t=txt(c);if(!t||t=='-'||/SUM|SUBTOTAL/i.test(c.f||''))continue;
+      const q=typeof c.v=='number'?c.v:/^\d+\s*(x|×|stk\.?|st\.?|stück)?$/i.test(t)?parseInt(t):null;
+      if(q==null)o[k]++;else if(q>=100||q%1){o[k]++;mass=true}else o[k]+=Math.max(0,q)}}
+  const ps=partsOf(z);if(!h&&ps.p.length){o.s=ps.p.reduce((a,p)=>a+p.q,0);o.b=o.l=0;mass=false}
+  return{...o,z,mass,ps,head:!!h,miss:h?Object.keys(pat).filter(k=>m[k]==null):[]};
+}
+async function readFile(f){
+  try{await lib(CDN+'xlsx/0.18.5/xlsx.full.min.js')}catch{throw{de:'Das Lesen von Excel-Dateien braucht eine Internetverbindung. Versuche es noch einmal.'}}
+  const r=readList(XLSX,XLSX.read(await f.arrayBuffer(),{type:'array',cellFormula:true}));
+  if(!r||!(r.s+r.b+r.l||r.ps.p.length))throw{de:'In dieser Datei wurden keine Teile gefunden. Sie braucht die Spalten Seiten, Böden, Lamellos, Länge und Breite.'};
+  const msg=[!r.head&&(r.ps.p.length?'Alle Teile zählen für den Zuschnitt. Spalten für Seiten, Böden und Lamellos wurden nicht gefunden.':'Keine Überschriften gefunden: Spalte 1 zählt als Seiten, Spalte 2 als Böden, Spalte 3 als Lamellos.'),r.miss.length&&'Nicht gefunden: '+r.miss.map(k=>({s:'Seiten',b:'Böden',l:'Lamellos'})[k]).join(', ')+'.',r.mass&&'Die Liste enthält Maße. Jede Zelle mit einem Maß zählt als ein Teil.','Prüfe kurz die Anzahl.'].filter(Boolean).join(' ');
+  return{msg,hl:{n:f.name.slice(0,120),s:r.s,b:r.b,l:r.l,z:r.z}};
+}
+/* Maße aus der Holzliste: Spalten Länge und Breite, Anzahl aus Seiten, Böden oder Anzahl. Ergebnis in mm */
+const UN={mm:1,cm:10,m:1000};
+const numOf=(t,u)=>{t=String(t??'').replace(/\s*(mm|cm|m)\.?$/i,'').replace(/\s/g,'');if(u!='m'&&/^\d{1,3}([.,]\d{3})+$/.test(t))t=t.replace(/[.,]/g,'');return/^\d+([.,]\d+)?$/.test(t)?+t.replace(',','.'):0};
+function partsOf(z){
+  const rows=(z||[]).map(x=>x.split('\t').map(c=>c.trim())),U='(\\s*(in\\s*)?[\\[(]?\\s*(mm|cm|m)\\s*[\\])]?)?';
+  const re={l:new RegExp('^(l(ä|ae)nge\\b.*|l'+U+')$','i'),b:new RegExp('^(breite\\b.*|b'+U+')$','i'),t:/^(tiefe|höhe)\b/i,q:/^(anzahl|anz\b|stück|stk|st\.?$|menge)/i,n:/^(bezeichnung|name|bauteil|teil|benennung)/i,S:/^seite/i,B:/^b(ö|oe)den|^boden/i};
+  let hr=-1,pairs=[],col={};
+  for(let r=0;r<Math.min(rows.length,40)&&hr<0;r++){const h=rows[r],ls=h.flatMap((c,i)=>re.l.test(c)?[i]:[]);if(!ls.length)continue;
+    const ps=ls.map((l,i)=>{const end=ls[i+1]??h.length,f=x=>h.findIndex((c,j)=>j>l&&j<end&&x.test(c));let b=f(re.b);if(b<0)b=f(re.t);if(b<0&&ls.length==1)b=h.findIndex(c=>re.b.test(c));return{l,b}}).filter(p=>p.b>=0);
+    if(ps.length){hr=r;pairs=ps;for(const k of['q','n','S','B']){let i=h.findIndex(c=>re[k].test(c));if(i<0&&r)i=rows[r-1].findIndex(c=>re[k].test(c));if(i>=0&&!ps.some(p=>p.l==i||p.b==i))col[k]=i}
+      if(ps.length>1)ps.forEach((p,i)=>{const t=h[p.l]+' '+(rows[r-1]?.[p.l]||'');p.k=/seite/i.test(t)?'S':/b(ö|oe)den|boden/i.test(t)?'B':col.S!=null&&col.B!=null?['S','B'][i]:null})}}
+  const out=[],cnt={},sum=/^(summe|gesamt|total)\b/i,hd=hr<0?'':rows[hr].filter((_,i)=>pairs.some(p=>p.l==i||p.b==i)).join(' ')+' ';
+  const u=/\bcm\b/i.test(hd)?'cm':/\bmm\b/i.test(hd)?'mm':/\bm\b/i.test(hd)?'m':'mm',f=UN[u];
+  const add=(n,l,b,q)=>{if(!n){n='Teil'}if(/^(Seite|Boden|Teil)$/.test(n)){cnt[n]=(cnt[n]||0)+1;n+=' '+cnt[n]}out.push({n:n.slice(0,40),l:+(l*f).toFixed(1),b:+(b*f).toFixed(1),q})};
+  const how=t=>{const m=/^(\d+)(?:[.,]0+)?\s*(x|×|stk\.?|st\.?|stück)?$/i.exec(t||'');return m?+m[1]:null};
+  if(hr>=0)for(const c of rows.slice(hr+1)){if(c.some(x=>sum.test(x)))continue;
+    for(const p of pairs){const l=numOf(c[p.l],u),b=numOf(c[p.b],u);if(!l&&!b)continue;
+      const nm=c[col.n]||'',qn=how(c[col.q]);let done=false;
+      for(const[k,w]of[['S','Seite'],['B','Boden']]){if(p.k&&p.k!=k)continue;const t=c[col[k]];if(!t||t=='-'||t=='0')continue;const h=how(t);
+        add(nm||(h==null&&!/^(x|ja)$/i.test(t)&&!/\d\s*[x×*]\s*\d/.test(t)?t:w),l,b,Math.max(1,qn??(h!=null&&h<100?h:1)));done=true}
+      if(!done&&!(qn===0))add(nm||({S:'Seite',B:'Boden'})[p.k],l,b,qn||1)}}
+  else for(const c of rows)if(!c.some(x=>sum.test(x)))c.forEach((t,i)=>{const m=/^(\d+(?:[.,]\d+)?)\s*(?:mm|cm)?\s*[x×*]\s*(\d+(?:[.,]\d+)?)/i.exec(t);if(m)add('',numOf(m[1],u),numOf(m[2],u),1)});
+  return{p:out.slice(0,300),u};
+}
+const stepBy=(re,n)=>{const s=[...steps().values()].find(s=>re.test(s.n)&&!s.off)||[...steps().values()].find(s=>re.test(s.n));if(!s)return newStep(n);if(s.off)setStep(s.id,{off:false});return s.id};
+const listTimes=(h=W.hl,pl=W.pl)=>{pl[stepBy(/zuschnitt/i,'Zuschnitt')]=h.s*MIN.s+h.b*MIN.b;pl[stepBy(/lamell/i,'Lamello-Fräsen')]=h.l*MIN.l};
+const listInfo=()=>{const h=W.hl;return`Zuschnitt: ${h.s} Seiten + ${h.b} Böden × 5 Min. = <b style="color:var(--ink)">${hm((h.s*MIN.s+h.b*MIN.b)*6e4)}</b><br>Lamello-Fräsen: ${h.l} × 10 Min. = <b style="color:var(--ink)">${hm(h.l*MIN.l*6e4)}</b>`};
+
+/* Auftrag anlegen und bearbeiten: vier Schritte */
+let W=null;const WT=['Auftrag & Dateien','Holzliste','Zeiten','Material'];
+const wiz=id=>{const j=V[id];W={id:id||null,s:0,n:j?.n||'',kd:j?.kd||'',i:j?.i||'',d:Object.fromEntries(live(j?.d)),hl:j?.hl||null,pl:Object.fromEntries(live(j?.pl)),mat:Object.fromEntries(live(j?.mat).map(([k,m])=>[k,{...m}])),p:j?.p||0,neu:[],weg:[],msg:''};drawWiz();show('dJob')};
+const total=()=>Object.values(W.pl).reduce((a,b)=>a+b,0);
+const totTxt=()=>'Geplant insgesamt: '+hm((total()||W.p)*6e4);
+function drawWiz(){
+  $('jT').textContent=W.id?'Auftrag bearbeiten':'Neuer Auftrag';$('jD').hidden=!W.id;$('jS').textContent=W.id?'Speichern':'Auftrag anlegen';
+  $('jP').hidden=!W.s;$('jN').hidden=W.s==3;$('jS').hidden=!W.id&&W.s<3;$('jE').textContent='';
+  $('wT').innerHTML=WT.map((t,i)=>`<button type="button" data-i="${i}" ${i==W.s?'aria-current="step"':''}>${E(t)}</button>`).join('');
+  const h=W.hl;
+  $('wB').innerHTML=[()=>`<label>Name<input data-w="n" id="wN" maxlength="80" autocomplete="off" value="${E(W.n)}"></label><label>Kunde (optional)<input data-w="kd" id="wK" maxlength="80" autocomplete="off" value="${E(W.kd)}"></label><label>Notiz (optional)<textarea data-w="i" id="wI" rows="2" maxlength="1000">${E(W.i)}</textarea></label>
+<h3>Dateien</h3><p class="dim">Pläne, Fotos und andere Unterlagen für den Auftrag. Du findest sie später unter „Sonstige Dateien“.</p>${fileRows(W.d,null,true)}<label class="btn" style="margin-top:12px">Datei hochladen<input id="wU" type="file" multiple accept="${ACC}" aria-label="Datei hochladen"></label>`,
+()=>`<p class="dim" style="margin-bottom:14px">Lade die Holzliste als Excel-Datei hoch, mit den Spalten Seiten, Böden und Lamellos. Daraus werden die Zeiten für Zuschnitt und Lamello-Fräsen berechnet. Ohne Holzliste drücke einfach „Weiter“.</p><label class="btn">${h?'Andere Liste hochladen':'Excel-Datei hochladen'}<input id="wX" type="file" accept=".xlsx,.xls,.xlsm,.csv" aria-label="Excel-Datei hochladen"></label>${h?`<div class="r" style="align-items:center;margin:16px 0 8px"><b style="overflow-wrap:anywhere">${E(h.n)}</b><button type="button" class="txt" id="hX">Entfernen</button></div>${W.msg?`<p style="margin-bottom:12px;color:#f0cf7a">${E(W.msg)}</p>`:''}<div class="three"><label>Seiten<input data-h="s" id="hS" type="number" inputmode="numeric" min="0" value="${+h.s}"></label><label>Böden<input data-h="b" id="hB" type="number" inputmode="numeric" min="0" value="${+h.b}"></label><label>Lamellos<input data-h="l" id="hL" type="number" inputmode="numeric" min="0" value="${+h.l}"></label></div><p class="dim" id="hI">${listInfo()}</p>`:''}`,
+()=>`<p class="dim" style="margin-bottom:10px">Wie viel Zeit ist für welchen Arbeitsschritt eingeplant? Schritte ohne Zeit bleiben leer.</p><div class="tr dim"><span></span><span>Stunden</span><span>Minuten</span></div>${[...steps().values()].filter(s=>!s.off||W.pl[s.id]).map(s=>{const m=W.pl[s.id]||0;return`<div class="tr"><span><i class="dot" style="--c:${color(s)}"></i>${E(s.n)}</span><input data-p="${E(s.id)}" data-u="h" type="number" inputmode="numeric" min="0" aria-label="${E(s.n)}, Stunden" value="${m?Math.floor(m/60):''}"><input data-p="${E(s.id)}" data-u="m" type="number" inputmode="numeric" min="0" aria-label="${E(s.n)}, Minuten" value="${m?m%60:''}"></div>`}).join('')}<div class="sr" style="margin-top:10px"><input id="wS" placeholder="Weiterer Arbeitsschritt" aria-label="Weiterer Arbeitsschritt" maxlength="50"><button type="button" id="wA" aria-label="Arbeitsschritt hinzufügen">+</button></div><h3 id="wTot">${totTxt()}</h3>`,
+()=>{const ps=plates().filter(p=>have(p,W.id)>0||W.mat[p.id]);return`<p class="dim" style="margin-bottom:10px">Wie viele Platten brauchst du? Sie werden direkt vom Lager abgezogen.</p>${ps.map(p=>`<div class="tr mr"><span><span>${E(p.n)}${p.r?' (Reststück)':''}<br><small class="dim">${E(size(p))}</small><br><small id="m-${E(p.id)}">${matTxt(p)}</small></span></span><input data-m="${E(p.id)}" type="number" inputmode="numeric" min="0" aria-label="${E(p.n)}, Anzahl" value="${W.mat[p.id]?.q||''}"></div>`).join('')||'<p class="hint">Im Lager sind noch keine Platten.</p>'}<button type="button" id="wP" style="margin-top:12px">Platte ins Lager hinzufügen</button>`}][W.s]();up();
+}
+const matTxt=p=>{const h=have(p,W.id),r=h-(W.mat[p.id]?.q||0);return r<0?`<span class="minus">${h} im Lager, es ${r==-1?'fehlt 1':'fehlen '+-r}</span>`:`<span class="dim">${h} im Lager${r<h?', danach noch '+r:''}</span>`};
+const int=v=>Math.max(0,Math.min(99999,Math.round(+v)||0));
+$('wB').oninput=e=>{const t=e.target,d=t.dataset;if(d.w)W[d.w]=t.value;
+  if(d.p){const g=u=>int($('wB').querySelector(`[data-p="${CSS.escape(d.p)}"][data-u=${u}]`).value);W.pl[d.p]=g('h')*60+g('m');$('wTot').textContent=totTxt()}
+  if(d.h){W.hl={...W.hl,[d.h]:int(t.value)};listTimes();$('hI').innerHTML=listInfo()}
+  if(d.m){const p={...V[d.m],id:d.m},n=int(t.value);if(n)W.mat[d.m]={q:n,n:[p.n,size(p)].filter(Boolean).join(', ')};else delete W.mat[d.m];$('m-'+d.m).innerHTML=matTxt(p)}};
+$('wB').onchange=async e=>{const t=e.target;
+  if(t.id=='wU'){const w=W,fs=[...t.files];t.value='';await send(fs,$('jE'),(k,f)=>{if(W!==w)return wipe([f.id]);w.d[k]=f;w.neu.push(f.id);const m=$('jE').textContent;if(w.s==0){drawWiz();$('jE').textContent=m}})}
+  if(t.id=='wX'){const f=t.files[0],w=W;t.value='';if(!f)return;const er=$('jE');er.textContent='Holzliste wird gelesen …';
+    try{const r=await readFile(f);if(W!==w)return;W.msg=r.msg;W.hl=r.hl;listTimes();if(W.s==1)drawWiz()}
+    catch(x){er.textContent=x?.de||'Diese Datei lässt sich nicht als Excel-Liste lesen.'}}};
+const addWS=()=>{const n=$('wS').value.trim();if(n){newStep(n);drawWiz();$('wS').focus()}};
+$('wB').onkeydown=e=>{if(e.key=='Enter'&&e.target.id=='wS')addWS()};
+$('wB').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id=='hX'){W.hl=null;W.msg='';drawWiz()}else if(b.id=='wA')addWS();else if(b.id=='wP')plDlg();
+  else if(b.dataset.f)view(W.d[b.dataset.f]);
+  else if(b.dataset.x){const f=W.d[b.dataset.x];delete W.d[b.dataset.x];W.weg.push(f.id);drawWiz()}};
+const step=i=>{if(i>0&&!W.n.trim()){W.s=0;drawWiz();$('jE').textContent='Gib dem Auftrag einen Namen.';$('wN').focus();return}W.s=i;drawWiz();$('dJob').scrollTop=0};
+$('wT').onclick=e=>{const b=e.target.closest('[data-i]');if(b)step(+b.dataset.i)};
+$('jN').onclick=()=>step(W.s+1);$('jP').onclick=()=>step(W.s-1);
+const cancel=()=>{const w=W;W=null;if(w)wipe(w.neu);$('dJob').close()};
+$('jX').onclick=cancel;$('dJob').addEventListener('cancel',e=>{if(e.target!==$('dJob'))return;e.preventDefault();cancel()});
+const diff=(o,n)=>({...Object.fromEntries(Object.keys(o||{}).filter(k=>!n[k]).map(k=>[k,null])),...n});
+$('jS').onclick=()=>{const w=W,n=w.n.trim(),p=total()||w.p;
+  if(!n)return step(1);
+  if(!p){W.s=2;drawWiz();$('jE').textContent='Plane für mindestens einen Arbeitsschritt Zeit ein.';return}
+  const o=V[w.id]||{},pl=Object.fromEntries(Object.entries(w.pl).filter(([,v])=>v>0)),b={n,kd:w.kd.trim(),i:w.i.trim(),p,pl:diff(o.pl,pl),d:diff(o.d,w.d),mat:diff(o.mat,w.mat),hl:w.hl};
+  W=null;$('dJob').close();wipe(w.weg);
+  if(w.id)change(w.id,b);else{change(uid('a'),{k:'a',c:Date.now(),f:null,t:{},m:{},...b});$('qA').value='';go2('alle');say('„'+n+'“ ist angelegt. Drücke den Auftrag an, um ihn in deine Leiste zu holen.')}};
+$('jD').onclick=()=>{const id=W.id,b=V[id];cancel();remove(id);let ok=true;const fs=live(b.d).map(([,f])=>f.id);setTimeout(()=>{if(ok)wipe(fs)},9000);
+  say('„'+b.n+'“ gelöscht, die Platten sind wieder im Lager.',()=>{ok=false;change(id,b)})};
+
+/* Zuschnitt: C ist der Arbeitsstand des offenen Auftrags, alle Maße in mm. Gespeichert wird er im Auftrag unter cut */
+let C=null,cT=0,cBusy=0;
+const hSig=h=>{if(!h)return'';let x=7;for(const c of h.n+(h.z||[]).join('\n'))x=x*31+c.charCodeAt(0)|0;return String(x)};
+const cSig=j=>{const c=j.cut||{};return JSON.stringify([hSig(j.hl),c.h,c.u,c.lu,c.k,c.pl,c.rot,(c.p||[]).map(p=>[p.n,p.l,p.b,p.q,p.g?1:0]),c.r?.t])};
+const hue=i=>i<PAL.length?PAL[i]:`hsl(${Math.round(i*137.5)%360} 55% 68%)`;
+const dec=u=>({mm:1,cm:2,m:4})[u],shw=v=>v?String(+(v/UN[C.u]).toFixed(dec(C.u))).replace('.',','):'',ms2=(a,b)=>shw(a)+' × '+shw(b)+' '+C.u;
+const fromList=h=>{const r=partsOf(h?.z);if(r.p.length)return{p:r.p,lu:r.u};const p=[];if(h?.s)p.push({n:'Seite',l:0,b:0,q:+h.s});if(h?.b)p.push({n:'Boden',l:0,b:0,q:+h.b});return{p,lu:'mm'}};
+function loadCut(j){
+  const c=j.cut||{},h=hSig(j.hl);C={id:j.id,u:c.u||'mm',lu:c.lu||'mm',k:c.k??4,pl:c.pl||'',rot:c.rot??true,h:c.h||'',p:(c.p||[]).map(p=>({...p})),r:c.r||null};
+  if(j.hl&&h!=C.h)Object.assign(C,fromList(j.hl),{h,r:null});
+  C.sig=cSig(j);
+}
+const saveCut=()=>{clearTimeout(cT);cT=0;if(!C||V[C.id]?.k!='a')return;const{id,u,lu,k,pl,rot,h,p,r}=C;C.sig=cSig({hl:V[id].hl,cut:{u,lu,k,pl,rot,h,p,r}});change(id,{cut:{u,lu,k,pl,rot,h,p:p.map(x=>({...x})),r}})};
+const soon=()=>{clearTimeout(cT);cT=setTimeout(saveCut,600)};
+/* Jede Änderung an Teilen oder Platte macht den alten Plan ungültig */
+const stale=()=>{cBusy++;C.r=null;$('cGo').disabled=false;$('cX').textContent='';drawPlan();soon()};
+const cPlate=()=>{const p=V[C.pl];return p?.k=='p'&&p.l&&p.b?{...p,id:C.pl}:null};
+/* Ohne Drehen: g = Maserung quer, dann liegt die Breite des Teils entlang der Plattenlänge */
+const gd=p=>!C.rot&&p.g?[p.b,p.l]:[p.l,p.b];
+const fits=(p,L,B)=>{const[l,b]=gd(p);return l<=L&&b<=B?1:b<=L&&l<=B?C.rot?1:2:0};
+const gLab=(p,i)=>`Maserung von Teil ${i+1}: ${p.g?'entlang der Breite':'entlang der Länge'}, drücken zum Drehen`;
+function drawParts(){
+  const g=!C.rot;$('cP').classList.toggle('g',g);
+  $('cP').innerHTML=(C.p.length?`<div class="cr hd dim"><span></span><span>Name</span><span>Länge (${C.u})</span><span>Breite (${C.u})</span><span>Anzahl</span>${g?'<span></span>':''}<span></span></div>`:'')+C.p.map((p,i)=>`<div class="cr" data-i="${i}"><i class="dot" style="--c:${hue(i)}">${i+1}</i><input data-c="n" aria-label="Name von Teil ${i+1}" maxlength="40" value="${E(p.n)}"><input data-c="l" inputmode="decimal" aria-label="Länge von Teil ${i+1}" class="${p.l?'':'bad'}" value="${shw(p.l)}"><input data-c="b" inputmode="decimal" aria-label="Breite von Teil ${i+1}" class="${p.b?'':'bad'}" value="${shw(p.b)}"><input data-c="q" inputmode="numeric" aria-label="Anzahl von Teil ${i+1}" value="${+p.q||''}">${g?`<button class="txt" data-g="${i}" aria-label="${gLab(p,i)}" title="Maserrichtung"><span class="ar2" aria-hidden="true" style="transform:rotate(${p.g?90:0}deg)">⟷</span></button>`:''}<button class="txt" data-del="${i}" aria-label="Teil ${i+1} entfernen">×</button></div>`).join('');
+}
+function drawCut(){
+  drawList();const j=job();$('cE').hidden=!!j;$('cJ').hidden=!j;if(!j){C=null;return}
+  const neu=C?.id!=j.id;
+  if(neu&&cT)saveCut();
+  if(neu||(C.sig!=cSig(j)&&!cT&&!$('cP').contains(document.activeElement))){if(neu)cBusy++;loadCut(j);$('cHE').textContent=$('cX').textContent='';$('cGo').disabled=false;drawParts()}
+  $('cN').textContent=j.n;$('cK').textContent=j.kd||'';$('cK').hidden=!j.kd;
+  $('cH').innerHTML=j.hl?E(j.hl.n):'<b class="minus">Keine Holzliste hochgeladen.</b>';$('cO').hidden=!j.hl;$('cUT').textContent=j.hl?'Andere hochladen':'Holzliste hochladen';
+  $('cW').textContent=j.hl&&C.p.length&&C.p.every(p=>!p.l&&!p.b)?'In dieser Holzliste stehen keine Längen und Breiten. Trage sie hier ein oder lade eine Liste mit den Spalten Länge und Breite hoch.':'';$('cW').hidden=!$('cW').textContent;
+  put('cPl','<option value="">Bitte auswählen</option>'+plates().filter(p=>p.l&&p.b).map(p=>`<option value="${E(p.id)}">${E(p.n)}${p.r?' (Reststück)':''}, ${E(size(p))}, ${Math.max(0,have(p,j.id))} im Lager</option>`).join(''));
+  const a=document.activeElement;for(const[i,v]of[['cPl',cPlate()?C.pl:''],['cS',C.k],['cUn',C.u],['cLU',C.lu]])if($(i)!=a&&$(i).value!=v)$(i).value=v;$('cR').checked=C.rot;
+  drawPlan();
+}
+const m2=x=>(x/1e6).toLocaleString('de-DE',{maximumFractionDigits:2})+' m²';
+function drawPlan(){
+  const p=cPlate(),r=C.r;if(!r&&$('cGo').disabled)return;if(!r||!p||p.l!=r.l||p.b!=r.b){put('cZ',r?'<p class="hint">Die Platte wurde geändert. Berechne den Zuschnitt neu.</p>':'');return}
+  const j=job(),A=r.l*r.b,n=r.s.length,big=C.p.map((x,i)=>({...x,i,f:fits(x,r.l,r.b)})).filter(x=>x.f!=1),use=r.s.reduce((a,s)=>a+area(s.p),0),av=Math.max(0,have(p,j.id)),mat=j.mat?.[p.id]?.q||0;
+  const wpx=Math.max(280,$('cJ').clientWidth||900),grp=[];
+  r.s.forEach((s,i)=>{const k=s.p.join();const g=grp.find(g=>g.k==k&&(g.i[0]<av)==(i<av));g?g.i.push(i):grp.push({k,s,i:[i]})});
+  put('cZ',`<div class="sec cs"><h2>Schnittplan</h2></div>${n?`<p id="cSum"><b>${pcs(n)}</b> ${E(p.n)}, Verschnitt <b>${Math.round((1-use/(A*n))*100)} %</b> <span class="dim">(${m2(A*n-use)}, Reststücke mitgezählt)</span></p><p class="dim">${n==Math.ceil(use/A-1e-9)?'Mit weniger Platten ist es nicht möglich.':'Das ist der beste Plan, der bei der Suche gefunden wurde.'} Schnittbreite ${String(C.k).replace('.',',')} mm.</p>
+${n>av?`<div class="red"><h3>Zu wenig Platten im Lager</h3>Gebraucht: ${n}, im Lager: ${av}. Es ${n-av==1?'fehlt 1 Platte':'fehlen '+(n-av)+' Platten'}.</div>`:''}<div style="margin-top:14px">${mat==n?`<span class="tick">✓ ${pcs(n)} ${n==1?'ist':'sind'} für diesen Auftrag vom Lager abgezogen.</span>`:`<button id="cM">${pcs(n)} für diesen Auftrag vom Lager abziehen</button>${mat?`<p class="dim" style="margin-top:6px">Bisher abgezogen: ${mat}. Die Zahl wird ersetzt.</p>`:''}`}</div>`:''}
+${grp.map(g=>`<div class="sheet"><h3>Platte ${g.i.map(i=>i+1).join(', ')}${g.i.length>1?` <span class="dim" style="font-weight:400">(${g.i.length} × gleicher Plan)</span>`:''}${g.i[0]>=av?' <span class="minus">nicht im Lager</span>':''}</h3><p class="dim">${Math.round(area(g.s.p)/A*100)} % genutzt${g.s.f[0]*g.s.f[1]>4e4?', größtes Reststück '+ms2(Math.max(...g.s.f),Math.min(...g.s.f)):''}</p>${svg(g.s.p,r.l,r.b,wpx)}</div>`).join('')}
+${big.length?`<div class="red"><h3>Diese Teile passen nicht auf die Platte</h3><ul>${big.map(bigTxt).join('')}</ul></div>`:''}${n?'<button class="pri" id="cPdf" style="min-height:52px;margin-top:22px">Plan als PDF speichern</button>':''}`);
+  if(n)lib(PDFL).catch(()=>{});
+}
+const area=a=>{let s=0;for(let i=0;i<a.length;i+=5)s+=a[i+3]*a[i+4];return s};
+const bigTxt=x=>`<li>${x.q} × ${E(x.n||'Teil '+(x.i+1))}, ${ms2(x.l,x.b)}${x.f==2?': passt nur gedreht':''}</li>`;
+/* Zeichnung einer Platte, Maße stehen an den Kanten der Teile */
+function svg(a,L,B,wpx){
+  const m=24,k=(wpx-m-2)/L,H=B*k,t=(x,y,s,c='',rot)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" ${c}${rot?` transform="rotate(-90 ${x.toFixed(1)} ${y.toFixed(1)})"`:''}>${E(s)}</text>`;
+  let o='';for(let i=0;i<a.length;i+=5){const n=a[i],x=m+a[i+1]*k,y=m+a[i+2]*k,w=a[i+3]*k,h=a[i+4]*k,p=C.p[n]||{n:'?'},wt=shw(a[i+3]),ht=shw(a[i+4]),nm=(n+1)+' '+(p.n||''),fit=Math.floor((w-(h>=60&&w>=60?44:8))/7.5);
+    const top=w>wt.length*7+(h>=60?26:6)&&h>=(h>=46?46:18),left=h>ht.length*7+26&&w>=40;const lab=(p.n||'').trim()||String(n+1);let mid=lab,vert=false;if(fit<lab.length)mid=fit>=6?lab.slice(0,fit-1)+'…':'';
+    /* Schmale, hohe Teile: Name längs schreiben */
+    if(fit<lab.length&&h>w){const fv=Math.floor((h-(top&&h>=46?30:8))/7.5);if(fv>Math.max(fit,0)&&w>=(left?34:20)){vert=true;mid=fv>=lab.length?lab:fv>=6?lab.slice(0,fv-1)+'…':''}}
+    const ink='fill="#191b1c"';
+    o+=`<g data-i="${n}"><title>${E(nm)}, ${wt} × ${ht} ${C.u}</title><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${hue(n)}"/>${top&&h>=46?t(x+w/2,y+14,wt,ink):''}${left?t(x+14,y+h/2,ht,ink,true):''}${vert?t(Math.max(x+w/2,left?x+26:0)+5,y+h/2+(top&&h>=46?7:0),mid,ink+' font-size="14" font-weight="600"',true):w>=mid.length*7+4&&h>=15?t(x+w/2+(left&&w<70?6:0),y+h/2+5+(top&&h>=46&&h<60?6:0),mid,ink+' font-size="14" font-weight="600"'):''}</g>`}
+  return`<svg viewBox="0 0 ${wpx} ${(H+m+2).toFixed(1)}" role="img" aria-label="Schnittplan, Platte ${ms2(L,B)}">${t(m+L*k/2,15,shw(L)+' '+C.u,'fill="#eeefec"')}${t(15,m+H/2,shw(B)+' '+C.u,'fill="#eeefec"',true)}<rect x="${m}" y="${m}" width="${(L*k).toFixed(1)}" height="${H.toFixed(1)}" fill="#4a5053"/>${o}</svg>`;
+}
+/* Verteilung: nur durchgehende Schnitte wie an der Plattensäge. Viele Reihenfolgen werden probiert, die beste bleibt:
+   zuerst wenig Platten, dann ein möglichst großes zusammenhängendes Reststück */
+function packer(items,L,B,k,rot){
+  const e=1e-6,rnd=n=>Math.floor(Math.random()*n);
+  const run=(ord,sel,spl,ff)=>{const S=[];
+    for(const it of ord){let best=null;
+      const look=(s,si)=>{for(let fi=0;fi<s.f.length;fi++){const f=s.f[fi];for(let o=0;o<(rot&&it.l!=it.b?2:1);o++){const w=o?it.b:it.l,h=o?it.l:it.b,a=f.w-w,b=f.h-h;if(a<-e||b<-e)continue;
+        const v=sel==0?f.w*f.h-w*h:sel==1?Math.min(a,b):sel==2?Math.max(a,b):sel==3?f.y*L+f.x+b/B:f.x*B+f.y+a/L;if(!best||v<best.v)best={v,s,fi,w,h}}}};
+      for(let i=0;i<S.length;i++){look(S[i],i);if(ff&&best)break}
+      if(!best){const s={p:[],f:[{x:0,y:0,w:L,h:B}]};S.push(s);look(s);if(!best)return null}
+      const{s,fi,w,h}=best,f=s.f[fi],a=f.w-w-k,b=f.h-h-k;s.f.splice(fi,1);s.p.push(it.i,f.x,f.y,w,h);
+      const hor=spl==0?true:spl==1?false:spl==2?a<b:spl==3?a>=b:Math.max(f.w*b,a*h)>=Math.max(a*f.h,w*b);
+      if(a>e)s.f.push({x:f.x+w+k,y:f.y,w:a,h:hor?h:f.h});if(b>e)s.f.push({x:f.x,y:f.y+h+k,w:hor?f.w:w,h:b})}
+    let mx=0;for(const s of S){s.m={w:0,h:0};for(const f of s.f)if(f.w*f.h>s.m.w*s.m.h)s.m=f;mx=Math.max(mx,s.m.w*s.m.h)}
+    return{S,v:S.length+(1-mx/(L*B))*.9}};
+  let best=null;const take=(ord,r)=>{const x=run(ord,...r);if(x&&(!best||x.v<=best.v))best={...x,ord,r}};
+  const keys=[p=>p.l*p.b,p=>Math.max(p.l,p.b),p=>Math.min(p.l,p.b),p=>p.l+p.b,p=>p.l,p=>p.b],q=[];
+  for(const f of keys){const o=[...items].sort((a,b)=>f(b)-f(a)||b.l*b.b-a.l*a.b||a.i-b.i);for(let s=0;s<5;s++)for(let c=0;c<5;c++)for(const ff of[true,false])q.push([o,[s,c,ff]])}
+  return{step(){if(q.length)return take(...q.pop());const o=[...best.ord];
+      for(let n=1+rnd(3);n--;){const a=rnd(o.length),c=rnd(o.length);if(rnd(2)){let z=a+1;while(z<o.length&&o[z].i==o[a].i&&rnd(4))z++;const x=o.splice(a,z-a);o.splice(Math.min(c,o.length),0,...x)}else[o[a],o[c]]=[o[c],o[a]]}
+      take(o,rnd(3)?best.r:[rnd(5),rnd(5),!!rnd(2)])},
+    get first(){return q.length>0},get best(){return best}};
+}
+/* Schnittplan als PDF: je Platte eine A4-Seite quer, am Ende die Teileliste */
+const PDFL=CDN+'jspdf/2.5.1/jspdf.umd.min.js';
+const hexOf=c=>{const x=document.createElement('canvas').getContext('2d');x.fillStyle=c;return x.fillStyle};
+const lat=t=>String(t??'').normalize('NFC').replace(/[–—−]/g,'-').replace(/[„“”]/g,'"').replace(/[‚‘’]/g,"'").replace(/…/g,'...').replace(/[^\x20-\x7e\xa0-\xff]/g,'?');
+async function planPdf(){
+  await lib(PDFL);
+  const j=job(),p=cPlate(),r=C.r,D=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),PW=297,PH=210,M=10,A=r.l*r.b,PT=.3528;
+  const T=(t,x,y,sz=10,o={})=>{D.setFont('helvetica',o.b?'bold':'normal');D.setFontSize(sz);D.setTextColor(o.c||'#191b1c');D.text(lat(t),x,y,o.r?{align:'right'}:undefined)};
+  const wd=(t,sz,b)=>{D.setFont('helvetica',b?'bold':'normal');D.setFontSize(sz);return D.getTextWidth(lat(t))};
+  const cutTo=(t,sz,b,max)=>{t=lat(t);if(wd(t,sz,b)<=max)return t;while(t&&wd(t+'...',sz,b)>max)t=t.slice(0,-1);return t.length>2?t.trim()+'...':''};
+  const mid=(t,cx,cy,sz,b,rot)=>{const w=wd(t,sz,b),h=sz*PT*.35;D.setTextColor('#111111');if(rot)D.text(lat(t),cx+h,cy+w/2,{angle:90});else D.text(lat(t),cx-w/2,cy+h)};
+  const grp=[];r.s.forEach((s,i)=>{const k=s.p.join(),g=grp.find(g=>g.k==k);g?g.i.push(i+1):grp.push({k,s,i:[i+1]})});
+  const head=(t,sub)=>{T(cutTo('Zuschnitt '+j.n+(j.kd?', '+j.kd:''),15,true,190),M,16,15,{b:true});T(new Date(r.t).toLocaleDateString('de-DE'),PW-M,16,10,{r:true});T(t,M,23,11,{b:true});T(sub,M,28.5,10,{c:'#555555'})};
+  grp.forEach((g,n)=>{if(n)D.addPage();
+    const f=g.s.f;head(`Platte ${g.i.join(', ')} von ${r.s.length}${g.i.length>1?` (${g.i.length} x gleicher Plan)`:''}: ${p.n}, ${ms2(r.l,r.b)}${p.d?', '+String(p.d).replace('.',',')+' mm stark':''}`,`${Math.round(area(g.s.p)/A*100)} % genutzt, Schnittbreite ${String(C.k).replace('.',',')} mm${f[0]*f[1]>4e4?', größtes Reststück '+ms2(Math.max(...f),Math.min(...f)):''}`);
+    const x0=M+6,y0=38,k=Math.min((PW-M-x0)/r.l,(PH-M-y0)/r.b);
+    mid(shw(r.l)+' '+C.u,x0+r.l*k/2,y0-3,10);mid(shw(r.b)+' '+C.u,x0-4,y0+r.b*k/2,10,false,true);
+    D.setDrawColor('#222222');D.setLineWidth(.35);D.setFillColor('#dddddd');D.rect(x0,y0,r.l*k,r.b*k,'FD');D.setLineWidth(.2);
+    const a=g.s.p;for(let i=0;i<a.length;i+=5){const x=x0+a[i+1]*k,y=y0+a[i+2]*k,w=a[i+3]*k,h=a[i+4]*k,q=C.p[a[i]]||{n:''},wt=shw(a[i+3]),ht=shw(a[i+4]);
+      D.setFillColor(hexOf(hue(a[i])));D.rect(x,y,w,h,'FD');
+      const sz=9,top=h>=11&&w>wd(wt,sz)+(h>=16?6:1),left=w>=11&&h>wd(ht,sz)+6;
+      if(top)mid(wt,x+w/2,y+2.6,sz);if(left)mid(ht,x+2.8,y+h/2,sz,false,true);
+      const no=String(a[i]+1),nm=(no+' '+(q.n||'')).trim(),iw=w-(left?7:2),ih=h-(top?6:1.5),cx=x+w/2+(left?1.8:0),cy=y+h/2+(top?1.6:0);
+      const ho=ih>=4?cutTo(nm,10,true,iw):'',ve=iw>=4?cutTo(nm,10,true,ih):'';
+      if(ho&&(ho==lat(nm)||ve!=lat(nm)&&ho.length>=ve.length))mid(ho,cx,cy,10,true);else if(ve)mid(ve,cx,cy,10,true,true);
+      else{const z=Math.min(10,Math.max(5,Math.min(iw,ih)/PT*.9));if(wd(no,z,true)<=iw+1&&z*PT*.7<=h)mid(no,cx,cy,z,true)}}
+  });
+  /* Teileliste */
+  const cols=[M,M+14,150,190,225],heads=()=>{['Nr.','Name','Länge','Breite','Anzahl'].forEach((t,i)=>T(t,cols[i],38,10,{b:true}));D.setDrawColor('#222222');D.line(M,40,PW-M,40);return 46};
+  const big=C.p.map((x,i)=>({...x,i,f:fits(x,r.l,r.b)})).filter(x=>x.f!=1),bs=new Set(big.map(x=>x.i));
+  const use=r.s.reduce((a,s)=>a+area(s.p),0),page=()=>{D.addPage();head('Teileliste',`${pcs(r.s.length)}, Verschnitt ${Math.round((1-use/(A*r.s.length))*100)} % (Reststücke mitgezählt)`);return heads()};
+  let y=page();C.p.forEach((q,i)=>{if(y>PH-M-2)y=page();const c=bs.has(i)?'#c22a14':undefined;D.setFillColor(hexOf(hue(i)));D.rect(M,y-3.6,4.5,4.5,'F');T(String(i+1),M+6,y,10,{c});T(cutTo((q.n||'')+(bs.has(i)?' (passt nicht auf die Platte)':''),10,false,122),cols[1],y,10,{c});T(shw(q.l)+' '+C.u,cols[2],y,10,{c});T(shw(q.b)+' '+C.u,cols[3],y,10,{c});T(String(q.q),cols[4],y,10,{c});y+=7});
+  if(big.length){y+=4;if(y>PH-M-2)y=page();T('Fehler: Die rot markierten Teile passen nicht auf die Platte und fehlen im Schnittplan.',M,y,10,{b:true,c:'#c22a14'})}
+  return{name:('Zuschnitt '+j.n).replace(/[^\p{L}\d ._-]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,80)+'.pdf',blob:D.output('blob')};
+}
+/* Speichern. Geht das in dieser Ansicht nicht, führt der Knopf zu einer Ansicht, in der es geht */
+let pdf=null;
+async function savePdf(){
+  const b=$('cPdf'),id=C.id;b.disabled=true;
+  try{pdf={...await planPdf(),id}}catch{say('Das PDF konnte nicht erstellt werden. Prüfe die Internetverbindung und versuche es noch einmal.');b.disabled=false;return}
+  try{const d=await Promise.race([dlP,new Promise(r=>setTimeout(r,4000))]);if(!d)throw{code:'unavailable'};await d.save({filename:pdf.name,data:pdf.blob});say('PDF gespeichert.')}
+  catch(e){if(e?.code=='declined')say('Das PDF wurde nicht gespeichert.');else if(e?.code=='rate_limited')say('Es ist noch eine Speicheranfrage offen. Warte kurz und versuche es noch einmal.');
+    else{$('pdL').href=location.href.split('#')[0]+'#cut-'+encodeURIComponent(id);$('pdF').hidden=!assets;$('pdF').disabled=false;show('dPdf')}}
+  const n=$('cPdf');if(n)n.disabled=false;
+}
+/* Zweiter Weg: PDF beim Auftrag unter „Sonstige Dateien“ ablegen und dort öffnen */
+$('pdF').onclick=async()=>{const f=pdf;$('pdF').disabled=true;$('pdE').textContent='PDF wird abgelegt …';
+  try{const r=await assets.upload(f.blob,{type:'application/pdf'}),o=V[f.id]?.d?.plan;const d={id:r.id,n:f.name,y:'application/pdf',s:r.sizeBytes};change(f.id,{d:{plan:d}});if(o)wipe([o.id]);$('dPdf').close();view(d)}
+  catch{$('pdE').textContent='Das Ablegen hat nicht geklappt. Nimm die große Ansicht.';$('pdF').disabled=false}};
+async function calcCut(){
+  const er=$('cX'),p=cPlate();er.textContent='';
+  C.p=C.p.filter(x=>x.l||x.b||(x.n||'').trim());drawParts();
+  if(!C.p.length)return er.textContent='Es sind noch keine Teile eingetragen.';
+  const bad=C.p.findIndex(x=>!(x.l>0&&x.b>0&&x.q>0));if(bad>=0)return er.textContent=`Bei Teil ${bad+1} fehlt Länge, Breite oder Anzahl.`;
+  if(!p){er.textContent='Wähle zuerst eine Platte aus.';$('cPl').focus();return}
+  const items=C.p.flatMap((x,i)=>fits(x,p.l,p.b)==1?Array.from({length:Math.min(x.q,601)},()=>{const[l,b]=gd(x);return{i,l,b}}):[]);
+  if(items.length>600)return er.textContent='Mehr als 600 Teile auf einmal sind zu viel. Teile die Liste auf.';
+  const my=++cBusy,id=C.id;$('cGo').disabled=true;er.textContent='';put('cZ','<p class="hint" role="status">Der beste Zuschnitt wird gesucht …</p>');
+  let s=[];if(items.length){const P=packer(items,p.l,p.b,C.k,C.rot),end=Date.now()+2000;
+    while(P.first||Date.now()<end){const t=Date.now()+30;while(Date.now()<t)P.step();await new Promise(r=>setTimeout(r));if(my!=cBusy)return}
+    const z=x=>+x.toFixed(1);s=P.best.S.sort((a,b)=>area(b.p)-area(a.p)).map(x=>({p:x.p.map(z),f:[z(x.m.w),z(x.m.h)]}))}
+  $('cGo').disabled=false;put('cZ','');if(C?.id!=id)return;
+  const r={t:Date.now(),l:p.l,b:p.b,s},big=C.p.map((x,i)=>({...x,i,f:fits(x,p.l,p.b)})).filter(x=>x.f!=1),av=Math.max(0,have(p,id));
+  if(!big.length&&s.length<=av)return showCut(r);
+  const n=big.reduce((a,x)=>a+x.q,0);$('cxI').textContent=n?`${n==1?'1 Teil passt':n+' Teile passen'} nicht auf die Platte ${p.n} (${ms2(p.l,p.b)}):`:'';$('cxL').innerHTML=big.map(bigTxt).join('');
+  $('cxP').textContent=s.length>av?`Es werden ${pcs(s.length)} gebraucht, im Lager ${av==1?'ist':'sind'} nur ${av}.`:'';$('cxO').hidden=false;show('dCut',{r,id,my});
+}
+const showCut=r=>{C.r=r;saveCut();draw();$('cZ').scrollIntoView({block:'start'})};
+$('cxO').onclick=()=>{const c=ctx.dCut;$('dCut').close();if(C?.id==c.id&&cBusy==c.my)showCut(c.r)};
+$('cGo').onclick=calcCut;$('cF').onclick=()=>go2('alle');
+$('cO').onclick=()=>view(job().hl,true);
+$('cA').onclick=()=>{C.p.push({n:'',l:0,b:0,q:1});drawParts();$('cP').lastElementChild.querySelector('input').focus();stale()};
+$('cP').oninput=e=>{const t=e.target,k=t.dataset.c,p=C.p[t.closest('.cr').dataset.i];if(!k||!p)return;
+  if(k=='n'){p.n=t.value;put('cZ','');drawPlan();soon();return}
+  p[k]=k=='q'?int(t.value):Math.min(99999,+(numOf(t.value,C.u)*UN[C.u]).toFixed(1));t.classList.toggle('bad',!p[k]);stale()};
+$('cP').onclick=e=>{const gb=e.target.closest('[data-g]');if(gb){const i=+gb.dataset.g,p=C.p[i];p.g=!p.g;gb.firstChild.style.transform=`rotate(${p.g?90:0}deg)`;gb.setAttribute('aria-label',gLab(p,i));stale();return}const b=e.target.closest('[data-del]');if(b){C.p.splice(+b.dataset.del,1);drawParts();stale()}};
+$('cPl').onchange=()=>{C.pl=$('cPl').value;stale()};
+$('cS').oninput=()=>{C.k=Math.max(0,Math.min(50,+$('cS').value||0));stale()};
+$('cR').onchange=()=>{C.rot=$('cR').checked;drawParts();stale()};
+$('cUn').onchange=()=>{C.u=$('cUn').value;drawParts();drawPlan();soon()};
+$('cLU').onchange=()=>{const n=$('cLU').value,f=UN[n]/UN[C.lu];C.lu=n;for(const p of C.p){p.l=Math.min(99999,+(p.l*f).toFixed(1));p.b=Math.min(99999,+(p.b*f).toFixed(1))}drawParts();stale()};
+$('cZ').onclick=e=>{const g=e.target.closest('[data-i]');if(g){const p=C.p[g.dataset.i];say(`${+g.dataset.i+1} ${p.n}, ${ms2(p.l,p.b)}`)}
+  if(e.target.id=='cPdf')savePdf();
+  if(e.target.id=='cM'){const p=cPlate();change(C.id,{mat:{[C.pl]:{q:C.r.s.length,n:[p.n,size(p)].filter(Boolean).join(', ')}}})}};
+$('cU').onchange=async()=>{const f=$('cU').files[0],id=cur,er=$('cHE');$('cU').value='';if(!f)return;er.textContent='Holzliste wird gelesen …';
+  try{const{hl}=await readFile(f),o=V[id];if(!o)return;const b={hl},t={},pl={...o.pl};
+    /* Zeiten nur ergänzen, wo noch nichts geplant ist */
+    if(hl.s+hl.b+hl.l){listTimes(hl,t);const add={};for(const k in t)if(!pl[k]&&t[k])add[k]=t[k];if(Object.keys(add).length&&live(pl).length){b.pl=add;b.p=(o.p||0)+Object.values(add).reduce((x,y)=>x+y,0)}}
+    er.textContent='';change(id,b);say(b.pl?'Holzliste gespeichert, fehlende Planzeiten ergänzt.':'Holzliste gespeichert.')}
+  catch(x){er.textContent=x?.de||'Diese Datei lässt sich nicht als Excel-Liste lesen.'}};
+addEventListener('resize',()=>{if(tab=='cut'&&C)drawPlan()});
+
+/* Lager */
+$('pAdd').onclick=()=>plDlg();
+/* Archiv: Rechtsklick oder langes Drücken öffnet das Menü zum Löschen */
+let aId=null,hold=0,held=false;
+const menuOff=()=>{$('aM').hidden=true};
+const menuOn=(row,x,y)=>{aId=row.querySelector('.row').dataset.key;const m=$('aM');m.hidden=false;m.style.left=Math.max(8,Math.min(x,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-m.offsetHeight-8))+'px';$('aX').focus({preventScroll:true})};
+$('lR').addEventListener('contextmenu',e=>{const r=e.target.closest('.ar');if(!r)return;e.preventDefault();clearTimeout(hold);menuOn(r,e.clientX,e.clientY)});
+$('lR').addEventListener('pointerdown',e=>{held=false;clearTimeout(hold);const r=e.target.closest('.ar');if(r&&e.pointerType!='mouse')hold=setTimeout(()=>{held=true;menuOn(r,e.clientX,e.clientY)},600)});
+for(const n of['pointerup','pointercancel','pointerleave'])$('lR').addEventListener(n,()=>clearTimeout(hold));
+$('lR').addEventListener('click',e=>{if(held){held=false;e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('pointerdown',e=>{if(!$('aM').contains(e.target))menuOff()},true);
+document.addEventListener('keydown',e=>{if(e.key=='Escape'||e.key=='Tab')menuOff()});
+document.querySelector('main').addEventListener('scroll',()=>{clearTimeout(hold);menuOff()});
+$('aX').onclick=()=>{menuOff();const j=V[aId];if(!j?.f)return;$('xI').textContent='„'+j.n+'“ wird mit allen Zeiten und Dateien gelöscht, auch aus der Auswertung.';show('dDel',{id:aId})};
+/* Verbrauchte Platten bleiben abgezogen, auch wenn der Auftrag weg ist */
+$('xO').onclick=()=>{const id=ctx.dDel.id,b=V[id];$('dDel').close();if(!b?.f)return;
+  const ms=live(b.mat).filter(([p,m])=>V[p]&&m.q>0),book=s=>{for(const[p,m]of ms)if(V[p])change(p,{q:V[p].q+s*m.q})};
+  book(-1);remove(id);let ok=true;const fs=live(b.d).map(([,f])=>f.id);setTimeout(()=>{if(ok)wipe(fs)},9000);
+  say('„'+b.n+'“ ist gelöscht.',()=>{ok=false;change(id,b);book(1)})};
+const PLT=[['Massivholz-Leimholzplatten',['Buche','Eiche','Esche','Ahorn','Nussbaum','Kiefer','Fichte'].map(x=>'Leimholzplatte '+x)],['Dekorspanplatten',['weiß','perlweiß','hellgrau','anthrazit','schwarz','Eiche natur','Eiche Sonoma','Buche','Ahorn','Nussbaum'].map(x=>'Dekorspanplatte '+x)]];
+$('pK').innerHTML='<option value="">Bitte auswählen</option>'+PLT.map(([g,a])=>`<optgroup label="${E(g)}">${a.map(n=>`<option>${E(n)}</option>`).join('')}</optgroup>`).join('')+'<option value="+">Andere Platte …</option>';
+$('pK').onchange=()=>{const v=$('pK').value;$('pNL').hidden=v!='+';if(v=='+'){$('pN').value='';$('pN').focus()}else $('pN').value=v};
+const plDlg=id=>{const p=id&&{...V[id],id};$('pT').textContent=p?'Platte bearbeiten':'Platte hinzufügen';$('pN').value=p?.n||'';{const nm=p?.n||'';$('pK').value=!nm?'':[...$('pK').options].some(o=>o.value==nm)?nm:'+';$('pNL').hidden=$('pK').value!='+'}$('pL').value=p?p.l||'':2800;$('pB').value=p?p.b||'':2070;$('pD').value=p?p.d||'':19;$('pQ').value=p?Math.max(0,have(p)):1;$('pX').hidden=!p;show('dPl',{id:id||null,h:p?Math.max(0,have(p)):0})};
+$('pS').onclick=e=>{e.preventDefault();const id=ctx.dPl.id,n=$('pN').value.trim(),h=int($('pQ').value),L=int($('pL').value),B=int($('pB').value);
+  if(!n)return $('pE').textContent='Gib der Platte eine Bezeichnung.';if(!L||!B)return $('pE').textContent='Gib Länge und Breite an.';
+  const o=id&&{...V[id],id},b={n,l:L,b:B,d:Math.max(0,+$('pD').value||0)};
+  if(!o||h!=ctx.dPl.h)b.q=h+(o?o.q-have(o):0);
+  $('dPl').close();if(id)change(id,b);else change(uid('p'),{k:'p',c:Date.now(),...b});if(W&&$('dJob').open)drawWiz()};
+$('pX').onclick=()=>{const id=ctx.dPl.id,b=V[id];$('dPl').close();remove(id);say('„'+b.n+'“ aus dem Lager gelöscht',()=>change(id,b))};
+const restDlg=id=>{const p={...V[id],id};$('rI').textContent=p.n+', '+size(p);const h=have(p);$('rS').innerHTML=(h>0?'<option value="">Aus dem Lager, 1 Platte wird abgezogen</option>':'')+used(id).map(u=>`<option value="${E(u.j.id)}">Von Auftrag ${E(u.j.n)}, ist schon abgezogen</option>`).join('');$('rL').value=$('rB').value='';show('dRest',{id});if(!$('rS').options.length)$('rE').textContent='Von dieser Platte ist nichts mehr da.';$('rO').disabled=!$('rS').options.length};
+$('rO').onclick=e=>{e.preventDefault();const id=ctx.dRest.id,p=V[id],L=int($('rL').value),B=int($('rB').value),j=$('rS').value;
+  if(!L||!B)return $('rE').textContent='Gib die Maße vom Reststück an.';if(p.l&&p.b&&(Math.max(L,B)>Math.max(p.l,p.b)||Math.min(L,B)>Math.min(p.l,p.b)))return $('rE').textContent='Das Reststück kann nicht größer sein als die Platte.';
+  $('dRest').close();if(!j)change(id,{q:p.q-1});change(uid('p'),{k:'p',c:Date.now(),n:p.n,l:L,b:B,d:p.d||0,q:1,r:true,von:j?V[j]?.n||'':''});say('Reststück '+L+' × '+B+' mm ist im Lager.')};
+$('lL').onclick=e=>{const b=e.target.closest('[data-a]');if(b)(b.dataset.a=='edit'?plDlg:restDlg)(b.dataset.id)};
+
+$('copy').onclick=async()=>{const j=V[ev],k=calc(j),s=stat(j,k);const t=[j.n+(j.kd?' ('+j.kd+')':''),...s.rows.map(r=>`${r.n}: ${hm(r.ms)}${r.p?' von '+hm(r.p):', nicht geplant'}${r.d==null?'':', '+sg(r.d)}`),`Gesamt: ${hm(k.sum)} von ${hm(k.plan)}${s.d==null?'':', '+sg(s.d)}`].join('\n');
+  try{await navigator.clipboard.writeText(t);say('Statistik kopiert')}catch{say('Kopieren ist in diesem Browser nicht erlaubt.')}};
+
+/* Ohne Aktivität: nach 20 Sekunden 5 Sekunden herunterzählen, dann zurück zur Nummernauswahl. Laufende Zeiten laufen weiter. */
+const IDLE=20000,COUNT=5000,drafts={};
+let seen=Date.now(),picking=false,pressed=false,mouse='';
+const awake=()=>{seen=Date.now();pressed=false;if($('dIdle').open)$('dIdle').close()};
+const leave=()=>{
+  const j=job();if(j&&calc(j).run?.s=='app')change(cur,{t:close(j,Date.now())});
+  if(W&&$('dJob').open){drafts[me]=W;W=null}
+  menuOff();for(const d of document.querySelectorAll('dialog[open]'))d.close();
+  awake();login(null)};
+document.addEventListener('pointerdown',()=>{seen=Date.now();picking=false;pressed=$('dIdle').open},true);
+/* Erst nach dem Antippen schließen, damit darunter nichts ausgelöst wird */
+for(const n of['pointerup','pointercancel'])document.addEventListener(n,()=>{seen=Date.now();if(pressed)setTimeout(()=>{if(pressed)awake()},350)},true);
+$('dIdle').onclick=awake;
+document.addEventListener('pointermove',e=>{const p=e.screenX+','+e.screenY;if(p==mouse)return;const first=!mouse;mouse=p;if(first&&$('dIdle').open)return;if(e.pointerType=='mouse'&&!pressed)awake();else seen=Date.now()},true);
+document.addEventListener('keydown',e=>{picking=false;if($('dIdle').open)e.preventDefault();awake()},true);
+for(const n of['wheel','touchmove'])document.addEventListener(n,()=>{if(n=='wheel')awake();else seen=Date.now()},{capture:true,passive:true});
+document.addEventListener('input',()=>{seen=Date.now()},true);
+document.addEventListener('click',e=>{if(e.target.matches?.('input[type=file]'))picking=true},true);
+for(const n of['change','cancel'])document.addEventListener(n,()=>{seen=Date.now();picking=false},true);
+setInterval(()=>{
+  if(!me||picking||ups>0){seen=Date.now();return}
+  if(pressed)return;
+  /* Ein fertiger Schnittplan bleibt 10 Minuten stehen, damit man danach sägen kann */
+  const t=Date.now()-seen-(tab=='cut'&&C?.r?6e5:IDLE),d=$('dIdle');
+  if(t<0){if(d.open)d.close();return}
+  if(t>=COUNT)return leave();
+  const n=String(Math.ceil((COUNT-t)/1000));
+  if(!d.open){$('left').textContent='';d.showModal()}
+  if($('left').textContent!=n)$('left').innerHTML='<b>'+n+'</b>';
+},200);
+
+build();draw();connect();
+setInterval(()=>{if(!document.hidden&&tab!='lager'&&jobs().some(j=>calc(j).runs.length))draw()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+
+/* Offene Eingaben über eine Aktualisierung der Seite retten */
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>{const d=[...document.querySelectorAll('dialog[open]')].filter(x=>x.id!='dView').pop();return{me,tab,cur,ev,ew,mw,md,W:$('dJob').open?W:null,d:d?.id,ctx,v:d&&d.id!='dJob'?[...d.querySelectorAll('input[id]:not([type=file]),select')].map(e=>[e.id,e.value]):[],f:['qA','qR','qL'].map(i=>[i,$(i).value])}});
+const back=s=>{if(!s?.me)return;me=s.me;tab=s.tab||'akt';cur=s.cur;ev=s.ev;ew=s.ew;mw=s.mw;md=s.md;for(const[i,v]of s.f||[])$(i).value=v;draw();
+  if(s.W){W=s.W;drawWiz();show('dJob')}
+  const c=s.ctx?.[s.d];if(!s.d||s.d=='dJob')return;
+  if(s.d=='dStart'){if(!job())return;$('start').click()}else if(s.d=='dSteps'){drawSteps();show('dSteps')}
+  else if(s.d=='dEnt'){if(!V[ev])return;entDlg(c.id)}else if(c?.id&&!V[c.id])return;
+  else if(s.d=='dPl')plDlg(c.id);else if(s.d=='dRest')restDlg(c.id);else if(s.d=='dFiles')return filesDlg(c.id);
+  ctx[s.d]=c;for(const[i,v]of s.v)if($(i))$(i).value=v;$('sNL').hidden=$('sS').value!='+';$('pNL').hidden=$('pK').value!='+'};
+hot?.ready?hot.ready(back):back(hot?.data);
+}</script></body></html>
