@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Zeiterfassung</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#202324">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(barlow-400.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:500;font-display:swap;src:url(barlow-500.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(barlow-600.woff2) format('woff2')}
+:root{color-scheme:dark;--bg:#191b1c;--side:#202324;--up:#2b2f30;--line:#3a3f41;--rest:#4a5053;--ink:#eeefec;--dim:#a9afae;--stop:#e5705f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:grid;grid-template:auto minmax(0,1fr)/280px minmax(0,1fr);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:var(--up);padding:0 16px;font-weight:500;cursor:pointer}
+button:hover:not(:disabled){background:var(--line)}button:disabled{opacity:.38;cursor:default}
+button.pri{background:var(--ink);color:#191b1c}button.pri:hover:not(:disabled){background:#fff}
+button.txt{background:none;color:var(--dim);padding:0 10px}button.txt:hover{color:var(--ink);background:var(--up)}
+:focus-visible{outline:2px solid #8fc4ea;outline-offset:2px}
+h1,h2,p{margin:0}h2{font-size:18px;font-weight:600}[hidden]{display:none!important}
+.dot{flex:none;width:12px;height:12px;border-radius:3px;background:var(--c)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--side);border-bottom:1px solid var(--line)}
+#add{width:44px;padding:0;font-size:26px;line-height:1;flex:none}#tog{display:none}
+#more{margin-left:auto}
+#dMore .g{display:grid;gap:8px}#dMore p{color:var(--dim);font-size:15px;margin-bottom:14px}
+nav{background:var(--side);border-right:1px solid var(--line);overflow-y:auto;padding:8px}
+nav button{display:block;width:100%;text-align:left;background:none;padding:10px 12px;font-weight:400}
+nav button[aria-current=true]{background:var(--up)}
+nav .r{display:flex;justify-content:space-between;gap:10px}nav .n{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav small{font-size:14px;color:var(--dim)}nav .on small{color:#8fd19e}
+nav p{padding:14px 12px 4px;color:var(--dim);font-size:14px}
+.bar{display:flex;overflow:hidden;background:var(--rest);border-radius:4px;height:6px}.bar i{display:block;height:100%;flex:none}
+nav .bar{margin-top:6px}
+@media(max-width:640px){body{grid-template-columns:minmax(0,1fr)}#ttl{display:none}#tog{display:block}
+nav{position:fixed;z-index:2;top:61px;bottom:0;left:0;width:min(300px,84vw);box-shadow:0 0 0 100vmax #0009;clip-path:inset(0 -100vmax 0 0)}body:not(.open) nav{display:none}}
+</style>
+<header><button id="add" aria-label="Auftrag hinzufügen" title="Auftrag hinzufügen">+</button><h2 id="ttl">Aufträge</h2><button id="tog" aria-expanded="false">Aufträge</button><button id="more">Menü</button></header>
+<nav id="list" aria-label="Aufträge"></nav>
+
+<style>
+main{overflow-y:auto;padding:28px max(16px,3vw) 48px}main>div{max-width:940px}
+#head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 12px}#head>div{flex:1 1 220px}
+h1{font-size:clamp(28px,5vw,36px);line-height:1.1;font-weight:600;overflow-wrap:anywhere}
+#info{color:var(--dim);margin-top:6px;white-space:pre-line;overflow-wrap:anywhere}
+#run{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 24px;align-items:center;margin:28px 0 36px}
+#now{grid-column:1/-1;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+#clock{font-size:clamp(44px,12vw,64px);line-height:1;font-weight:500}#step{display:flex;align-items:center;gap:8px;color:var(--dim)}
+#line{display:flex;align-items:center;gap:14px}#line .bar{flex:1;height:30px;border-radius:6px;position:relative}
+#mark{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+#pct{font-size:24px;font-weight:600;white-space:nowrap}#btns{display:flex;gap:8px}
+#stop:not(:disabled){background:var(--stop);color:#191b1c}
+#sum{color:var(--dim);grid-column:1/-1}#sum b{color:var(--ink);font-weight:500}
+@media(max-width:900px){#btns{flex-direction:column}#btns button{width:92px;padding:0}#now{grid-column:1}#run{grid-template-columns:minmax(0,1fr) 92px;gap:14px 16px}#btns{grid-column:2;grid-row:1/4}#sum{grid-column:1}}
+@media(max-width:480px){#line{flex-direction:column;align-items:stretch;gap:6px}#line .bar{flex:none}#now{flex-direction:column;gap:8px}}
+</style>
+<main><div id="empty"><h1 id="eh">Noch kein Auftrag</h1><p style="color:var(--dim);margin:10px 0 20px;max-width:46ch" id="et">Lege einen Auftrag mit geplanter Dauer an. Danach misst du hier die Zeit für jeden Arbeitsschritt.</p><button class="pri" id="add2">Auftrag anlegen</button></div>
+<div id="job" hidden>
+<div id="head"><div><h1 id="name"></h1><p id="info"></p></div><button id="fin"></button><button id="edit">Bearbeiten</button></div>
+<section id="run"><div id="now"><span id="clock"></span><span id="step"></span></div>
+<div id="line"><div class="bar" id="bar" role="img"></div><span id="pct"></span></div>
+<div id="btns"><button class="pri" id="start">Start</button><button id="stop">Stop</button><button id="cont">Weiter</button></div>
+<p id="sum"></p></section>
+
+<style>
+.sec{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:6px}
+table{width:100%;border-collapse:collapse;margin-bottom:32px}th,td{padding:10px 0 10px 12px;text-align:right;border-bottom:1px solid var(--up);white-space:nowrap}
+th{font-weight:400;color:var(--dim);font-size:14px}th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal;overflow-wrap:anywhere}
+td .s{display:flex;align-items:center;gap:10px}td.p{font-weight:600}tr.g{color:var(--dim)}tfoot td{border:0}
+#ents button{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:0 12px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--up);padding:10px 0;font-weight:400}
+#ents button:hover{background:var(--side)}#ents small{grid-column:2;color:var(--dim);font-size:14px}#ents .d{grid-row:1/3;grid-column:3}
+#ents p{color:var(--dim);padding:14px 0}
+</style>
+<div class="sec"><h2>Statistik</h2><button class="txt" id="copy">Kopieren</button></div>
+<table><thead><tr><th>Arbeitsschritt</th><th>Zeit</th><th>vom Plan</th><th>von Ist</th></tr></thead><tbody id="stat"></tbody></table>
+<div class="sec"><h2>Zeiteinträge</h2><button class="txt" id="late">Zeit nachtragen</button></div>
+<div id="ents"></div></div></main>
+
+<style>
+dialog{width:min(430px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:var(--side);color:var(--ink);padding:22px}
+dialog::backdrop{background:#000a}dialog h2{font-size:22px;margin-bottom:16px}
+label{display:block;color:var(--dim);font-size:15px;margin-bottom:14px}
+input,select,textarea{display:block;width:100%;min-height:46px;margin-top:5px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:9px 12px;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.act{display:flex;gap:8px;margin-top:20px;justify-content:flex-end;flex-wrap:wrap}.act .l{margin-right:auto}
+.err{color:#ff9a8a;min-height:1.4em}.sr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.sr input{margin:0}.sr button{padding:0;width:44px;flex:none}
+.sr i{display:block;width:20px;height:20px;border-radius:5px;margin:auto;background:var(--c)}
+#toast{position:fixed;z-index:5;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:var(--ink);color:#191b1c;border-radius:8px;padding:4px 6px 4px 16px;min-height:48px;width:max-content;max-width:calc(100vw - 32px)}
+#toast button{background:none;font-weight:600;text-decoration:underline}#toast button:hover{background:#0001}
+</style>
+<dialog id="dJob"><form method="dialog"><h2 id="jT"></h2>
+<label>Name<input id="jN" maxlength="80" autocomplete="off"></label>
+<label style="margin:0">Geplante Dauer</label><div class="two"><label>Stunden<input id="jH" type="number" inputmode="numeric" min="0" max="9999"></label><label>Minuten<input id="jM" type="number" inputmode="numeric" min="0" max="59"></label></div>
+<label>Kunde (optional)<input id="jK" maxlength="80" autocomplete="off"></label>
+<label>Notiz (optional)<textarea id="jI" rows="2" maxlength="1000"></textarea></label>
+<p class="err" id="jE" role="alert"></p>
+<div class="act"><button type="button" class="txt l" id="jD">Löschen</button><button type="button" class="x">Abbrechen</button><button class="pri" id="jS">Speichern</button></div></form></dialog>
+
+<dialog id="dStart"><form method="dialog"><h2 id="sT">Arbeitsschritt auswählen</h2>
+<label>Arbeitsschritt<select id="sS"></select></label><label id="sNL" hidden>Name des neuen Schritts<input id="sN" maxlength="50" autocomplete="off"></label>
+<p class="err" id="sE" role="alert"></p>
+<div class="act"><button type="button" class="txt l" id="sA">Schritte anpassen</button><button type="button" class="x">Abbrechen</button><button class="pri" id="sO">OK</button></div></form></dialog>
+
+<dialog id="dEnt"><form method="dialog"><h2 id="eT"></h2><label>Arbeitsschritt<select id="eS"></select></label>
+<label>Von<input id="eA" type="datetime-local" step="1"></label><label id="eBL">Bis<input id="eB" type="datetime-local" step="1"></label>
+<p class="err" id="eE" role="alert"></p>
+<div class="act"><button type="button" class="txt l" id="eD">Löschen</button><button type="button" class="x">Abbrechen</button><button class="pri" id="eO">Speichern</button></div></form></dialog>
+
+<dialog id="dSteps"><h2>Arbeitsschritte</h2><div id="steps"></div><div class="sr"><input id="nS" placeholder="Neuer Schritt" aria-label="Neuer Schritt" maxlength="50"><button id="nA" aria-label="Schritt hinzufügen">+</button></div>
+<p style="color:var(--dim);font-size:14px">Tippe auf ein Farbfeld, um die Farbe zu wechseln.</p><div class="act"><button class="pri x">Fertig</button></div></dialog>
+<dialog id="dMore"><h2>Menü</h2><p>Deine Aufträge liegen nur auf diesem Gerät. Sichere sie regelmäßig als Datei, zum Beispiel vor einem Handywechsel.</p><p id="bak"></p>
+<div class="g"><button id="inst" class="pri" hidden>App installieren</button><button id="exp">Daten sichern</button><button id="imp">Sicherung einspielen</button></div><input id="file" type="file" aria-label="Sicherungsdatei" hidden>
+<div class="act"><button class="x">Schließen</button></div></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Rückgängig</button></div>
+
+<script>{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PAL=['#5fa3dc','#e2835f','#7fbf8e','#e3c25f','#b08ad6','#e58bb0','#5fc2c0','#b99a78','#9fb04f','#8d95e8'];
+const DEF=['Planung','Vorbereitung','Fertigung','Montage','Kontrolle','Aufräumen'];
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const obj=x=>x&&typeof x=='object'&&!Array.isArray(x);
+const merge=(a,b)=>{const r={...a};for(const k in b)r[k]=obj(b[k])?merge(obj(r[k])?r[k]:{},b[k]):b[k];return r};
+
+/* Speicher: alle Aufträge (k='a') und Arbeitsschritte (k='s') liegen im Browser dieses Geräts */
+let V={},cur=null,bak=0;
+const KEY='zeiterfassung-app';
+const load=()=>{try{const s=JSON.parse(localStorage.getItem(KEY));if(s){V=s.docs||{};cur=cur??s.cur;bak=s.bak||0}}catch{}};
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({docs:V,cur,bak}))}catch{say('Speichern nicht möglich. Bitte Speicherplatz und Browser-Einstellungen prüfen.')}};
+const change=(id,p)=>{V={...V,[id]:merge(V[id]||{},p)};keep();draw();navigator.storage?.persist?.().catch(()=>{})};
+const remove=id=>{V={...V};delete V[id];keep();draw()};
+load();
+addEventListener('storage',e=>{if(e.key==KEY){load();draw()}});
+
+/* Daten lesen */
+const steps=()=>{const m=new Map(DEF.map((n,i)=>['s'+(i+1),{id:'s'+(i+1),n,c:i}]));for(const i of Object.keys(V).sort())if(V[i].k=='s')m.set(i,{...V[i],id:i});return m};
+const jobs=()=>Object.keys(V).filter(i=>V[i].k=='a').map(i=>({...V[i],id:i})).sort((a,b)=>b.c-a.c);
+const ents=j=>Object.entries(j.t||{}).filter(([,e])=>e).map(([id,e])=>({...e,id})).sort((a,b)=>a.a-b.a);
+const len=e=>Math.max(0,(e.b??Date.now())-e.a);
+const color=s=>PAL[(Math.abs(s?.c|0))%PAL.length];
+const calc=j=>{const es=ents(j),st=steps(),by=new Map;let sum=0;for(const e of es){const l=len(e);sum+=l;by.set(e.s,(by.get(e.s)||0)+l)}
+  const plan=Math.max(1,j.p)*6e4;
+  return{es,sum,plan,run:es.filter(e=>e.b==null).pop(),last:es[es.length-1],rows:[...by].map(([id,ms])=>({ms,n:st.get(id)?.n||'Unbekannt',c:color(st.get(id))}))}};
+const pc=x=>x>0&&x<.01?'<1 %':Math.round(x*100)+' %';
+const hm=ms=>{const m=Math.round(ms/6e4);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' h'};
+const hms=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/3600)+':'+[s/60%60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':')};
+const segs=k=>{const w=Math.max(k.plan,k.sum);return k.rows.map(r=>`<i style="width:${r.ms/w*100}%;background:${r.c}"></i>`).join('')};
+const day=t=>new Date(t).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}),clk=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const state=(j,k)=>j.f?'Fertig':k.run?'Läuft':k.sum>k.plan?'Über Plan':k.es.length?'Pausiert':'Offen';
+const job=()=>V[cur]?.k=='a'?{...V[cur],id:cur}:null;
+
+/* Anzeige */
+let sideHtml='',entHtml='';
+function draw(){
+  const js=jobs();if(!job())cur=js[0]?.id??null;
+  const item=j=>{const k=calc(j);return`<button data-id="${E(j.id)}" aria-current="${j.id==cur}" class="${k.run?'on':''}"><span class="r"><span class="n">${E(j.n)}</span><span>${pc(k.sum/k.plan)}</span></span><small>${state(j,k)}</small><span class="bar">${segs(k)}</span></button>`};
+  const a=js.filter(j=>!j.f),b=js.filter(j=>j.f);
+  const h=(a.map(item).join('')||(b.length?'':'<p>Noch keine Aufträge. Mit + legst du einen an.</p>'))+(b.length?'<p>Fertig</p>'+b.map(item).join(''):'');
+  if(h!=sideHtml){const f=document.activeElement?.dataset?.id;$('list').innerHTML=sideHtml=h;if(f)[...$('list').children].find(x=>x.dataset.id==f)?.focus()}
+  const j=job();$('empty').hidden=!!j;$('job').hidden=!j;if(!j)return;
+  const k=calc(j),st=steps(),e=k.run||k.last;
+  $('name').textContent=j.n;$('info').textContent=[j.kd,j.i].filter(Boolean).join('\n');$('info').hidden=!j.kd&&!j.i;
+  $('fin').textContent=j.f?'Wieder öffnen':'Abschließen';
+  $('clock').textContent=hms(k.run?len(k.run):k.sum);
+  $('step').innerHTML=k.run?`<i class="dot" style="--c:${color(st.get(e.s))}"></i>${E(st.get(e.s)?.n)} läuft`:E(j.f?'Fertig, gesamte Arbeitszeit':k.es.length?'Pausiert, gesamte Arbeitszeit':'Noch nicht gestartet');
+  $('bar').innerHTML=segs(k)+(k.sum>k.plan?`<b id="mark" style="left:${k.plan/k.sum*100}%"></b>`:'');
+  $('bar').setAttribute('aria-label',k.rows.map(r=>r.n+' '+pc(r.ms/k.plan)).concat('Rest '+pc(Math.max(0,1-k.sum/k.plan))).join(', '));
+  $('pct').textContent=pc(k.sum/k.plan);
+  $('sum').innerHTML=`<b>${hm(k.sum)}</b> von ${hm(k.plan)} geplant, ${k.sum>k.plan?`<b>${hm(k.sum-k.plan)}</b> über Plan`:`noch <b>${hm(k.plan-k.sum)}</b>`}`;
+  $('start').disabled=!!j.f;$('stop').disabled=!k.run;$('cont').disabled=!!j.f||!!k.run||!k.last;
+  $('stat').innerHTML=[...k.rows].sort((x,y)=>y.ms-x.ms).map(r=>`<tr><td><span class="s"><i class="dot" style="--c:${r.c}"></i>${E(r.n)}</span></td><td>${hm(r.ms)}</td><td class="p">${pc(r.ms/k.plan)}</td><td>${pc(k.sum?r.ms/k.sum:0)}</td></tr>`).join('')
+    +(k.sum<k.plan?`<tr class="g"><td><span class="s"><i class="dot" style="--c:var(--rest)"></i>Rest</span></td><td>${hm(k.plan-k.sum)}</td><td>${pc(1-k.sum/k.plan)}</td><td></td></tr>`:'');
+  const eh=[...k.es].reverse().map(x=>`<button data-e="${E(x.id)}"><i class="dot" style="--c:${color(st.get(x.s))}"></i><span>${E(st.get(x.s)?.n||'Unbekannt')}</span><small>${day(x.a)}, ${clk(x.a)} bis ${x.b==null?'jetzt':clk(x.b)}</small><span class="d">${hm(len(x))}</span></button>`).join('')||'<p>Drücke Start, um den ersten Arbeitsschritt zu messen.</p>';
+  if(eh!=entHtml){const f=document.activeElement?.dataset?.e;$('ents').innerHTML=entHtml=eh;if(f)[...$('ents').children].find(x=>x.dataset.e==f)?.focus()}
+}
+let tt;function say(m,undo){const t=$('toast'),b=t.lastElementChild;t.firstElementChild.textContent=m;b.hidden=!undo;b.onclick=()=>{t.hidden=true;undo()};t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,undo?8000:3500)}
+const side=o=>{document.body.classList.toggle('open',o);$('tog').setAttribute('aria-expanded',o)};
+
+/* Zeit */
+const close=(j,t)=>Object.fromEntries(ents(j).filter(e=>e.b==null).map(e=>[e.id,{b:Math.max(t,e.a)}]));
+const go=s=>{const j=job();if(!j)return;const k=calc(j);if(k.run?.s==s)return;const t=Date.now();change(cur,{t:{...close(j,t),[uid('z')]:{s,a:t,b:null}}})};
+$('stop').onclick=()=>change(cur,{t:close(job(),Date.now())});
+$('cont').onclick=()=>{const l=calc(job()).last;if(l)go(l.s)};
+$('fin').onclick=()=>{const j=job();change(cur,j.f?{f:null}:{f:Date.now(),t:close(j,Date.now())})};
+
+/* Dialoge */
+let ctx={};
+const opts=(sel,val,neu)=>{const st=[...steps().values()].filter(s=>!s.off||s.id==val);sel.innerHTML=st.map(s=>`<option value="${E(s.id)}">${E(s.n)}</option>`).join('')+(neu?'<option value="+">Neuer Arbeitsschritt …</option>':'');if(val&&st.some(s=>s.id==val))sel.value=val};
+const newStep=n=>{const id=uid('s');change(id,{k:'s',n,c:steps().size});return id};
+const show=(d,c={})=>{ctx={...c,d};side(false);for(const e of $(d).querySelectorAll('.err'))e.textContent='';$(d).showModal()};
+for(const b of document.querySelectorAll('.x'))b.onclick=()=>b.closest('dialog').close();
+
+const jobDlg=id=>{const j=V[id];$('jT').textContent=j?'Auftrag bearbeiten':'Neuer Auftrag';$('jN').value=j?j.n:'Auftrag '+(jobs().length+1);$('jH').value=j?Math.floor(j.p/60):'';$('jM').value=j?j.p%60:'';$('jK').value=j?.kd||'';$('jI').value=j?.i||'';$('jD').hidden=!j;$('jS').textContent=j?'Speichern':'Anlegen';show('dJob',{id})};
+$('add').onclick=$('add2').onclick=()=>jobDlg();$('edit').onclick=()=>jobDlg(cur);
+$('jS').onclick=e=>{e.preventDefault();const n=$('jN').value.trim(),p=Math.round((+$('jH').value||0)*60+(+$('jM').value||0));
+  if(!n)return $('jE').textContent='Gib dem Auftrag einen Namen.';if(!(p>0))return $('jE').textContent='Gib an, wie lange der Auftrag dauern soll.';
+  const b={n,p,kd:$('jK').value.trim(),i:$('jI').value.trim()};$('dJob').close();
+  if(ctx.id)change(ctx.id,b);else{cur=uid('a');change(cur,{k:'a',c:Date.now(),f:null,t:{},...b})}};
+$('jD').onclick=()=>{const id=ctx.id,b=V[id];$('dJob').close();remove(id);say('„'+b.n+'“ gelöscht',()=>{cur=id;change(id,b)})};
+
+$('start').onclick=()=>{const k=calc(job());$('sT').textContent=k.run?'Arbeitsschritt wechseln':'Arbeitsschritt auswählen';opts($('sS'),k.last?.s,true);$('sN').value='';$('sNL').hidden=$('sS').value!='+';show('dStart')};
+$('sS').onchange=()=>{$('sNL').hidden=$('sS').value!='+';if($('sS').value=='+')$('sN').focus()};
+$('sO').onclick=e=>{e.preventDefault();let s=$('sS').value;if(s=='+'){const n=$('sN').value.trim();if(!n)return $('sE').textContent='Gib dem Arbeitsschritt einen Namen.';s=newStep(n)}$('dStart').close();go(s)};
+
+const loc=t=>{const d=new Date(t);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,19)};
+const entDlg=id=>{const x=job().t?.[id],t=Date.now();$('eT').textContent=x?'Zeiteintrag bearbeiten':'Zeit nachtragen';opts($('eS'),x?.s||calc(job()).last?.s);$('eA').value=loc(x?x.a:t-36e5);$('eB').value=x?x.b==null?'':loc(x.b):loc(t);$('eBL').hidden=!!x&&x.b==null;$('eD').hidden=!x;show('dEnt',{id,j:cur,run:!!x&&x.b==null})};
+$('late').onclick=()=>entDlg();
+$('ents').onclick=e=>{const b=e.target.closest('[data-e]');if(b)entDlg(b.dataset.e)};
+$('eO').onclick=e=>{e.preventDefault();const old=V[ctx.j]?.t?.[ctx.id],read=(i,o)=>o!=null&&loc(o)==$(i).value?o:new Date($(i).value).getTime();
+  const a=read('eA',old?.a),b=ctx.run?old?.b??null:read('eB',old?.b);
+  if(!a||(!ctx.run&&!b))return $('eE').textContent='Gib Datum und Uhrzeit vollständig an.';
+  if((b??Date.now())<=a)return $('eE').textContent=ctx.run?'Der Beginn darf nicht in der Zukunft liegen.':'„Bis“ muss nach „Von“ liegen.';
+  $('dEnt').close();change(ctx.j,{t:{[ctx.id||uid('z')]:{s:$('eS').value,a,b}}})};
+$('eD').onclick=()=>{const{id,j}=ctx,o=V[j].t[id];$('dEnt').close();change(j,{t:{[id]:null}});say('Zeiteintrag gelöscht',()=>change(j,{t:{[id]:o}}))};
+
+const drawSteps=()=>$('steps').innerHTML=[...steps().values()].filter(s=>!s.off).map(s=>`<div class="sr" data-s="${E(s.id)}"><button data-a="c" aria-label="Farbe von ${E(s.n)} wechseln"><i style="--c:${color(s)}"></i></button><input value="${E(s.n)}" aria-label="Name" maxlength="50"><button data-a="x" aria-label="${E(s.n)} entfernen">×</button></div>`).join('');
+const setStep=(id,p)=>{const s=steps().get(id);change(id,{k:'s',n:s.n,c:s.c,off:!!s.off,...p})};
+$('sA').onclick=()=>{$('dStart').close();drawSteps();show('dSteps')};
+$('steps').onchange=e=>{const n=e.target.value.trim(),id=e.target.closest('.sr').dataset.s;if(n)setStep(id,{n});else e.target.value=steps().get(id).n};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.sr').dataset.s;
+  if(b.dataset.a=='c'){setStep(id,{c:(steps().get(id).c+1)%PAL.length});b.firstChild.style.setProperty('--c',color(steps().get(id)))}else{setStep(id,{off:true});drawSteps()}};
+$('nA').onclick=()=>{const n=$('nS').value.trim();if(n){newStep(n);$('nS').value='';drawSteps()}$('nS').focus()};
+$('nS').onkeydown=e=>{if(e.key=='Enter')$('nA').click()};
+
+$('copy').onclick=async()=>{const j=job(),k=calc(j);const t=[j.n+(j.kd?' ('+j.kd+')':''),`Geplant ${hm(k.plan)}, gearbeitet ${hm(k.sum)} (${pc(k.sum/k.plan)})`,...k.rows.map(r=>`${r.n}: ${hm(r.ms)}, ${pc(r.ms/k.plan)} vom Plan`)].join('\n');
+  try{await navigator.clipboard.writeText(t);say('Statistik kopiert')}catch{say('Kopieren ist in diesem Browser nicht erlaubt.')}};
+$('list').onclick=e=>{const b=e.target.closest('[data-id]');if(b){cur=b.dataset.id;keep();draw();side(false);document.querySelector('main').scrollTop=0}};
+$('tog').onclick=e=>{e.stopPropagation();side(!document.body.classList.contains('open'))};
+document.addEventListener('click',e=>{if(document.body.classList.contains('open')&&!e.target.closest('nav,header')){e.preventDefault();e.stopPropagation();side(false)}},true);
+addEventListener('keydown',e=>{if(e.key=='Escape')side(false)});
+
+draw();
+setInterval(()=>{if(!document.hidden&&jobs().some(j=>calc(j).run))draw()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+
+/* Sicherung */
+$('more').onclick=()=>{$('bak').textContent=bak?'Letzte Sicherung: '+new Date(bak).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):'Noch keine Sicherung erstellt.';show('dMore')};
+$('exp').onclick=()=>{const d=new Date,a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'zeiterfassung',version:1,docs:V})],{type:'application/json'}));
+  a.download='Zeiterfassung-Sicherung-'+[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')+'.json';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);bak=Date.now();keep();$('dMore').close();say('Sicherung liegt bei den Downloads')};
+$('imp').onclick=()=>{$('file').value='';$('file').click()};
+const num=Number.isFinite,str=x=>typeof x=='string';
+const valid=d=>obj(d)&&(d.k=='s'?str(d.n)&&num(d.c):d.k=='a'&&str(d.n)&&num(d.p)&&d.p>0&&num(d.c)&&obj(d.t)&&Object.values(d.t).every(e=>e===null||obj(e)&&str(e.s)&&num(e.a)&&(e.b==null||num(e.b))));
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;let s;try{s=JSON.parse(await f.text())}catch{}
+  $('dMore').close();
+  if(s?.app!='zeiterfassung'||!obj(s.docs)||!Object.values(s.docs).every(valid))return say('Das ist keine Sicherung dieser App.');
+  /* Vorhandenes bleibt, Fehlendes kommt aus der Sicherung dazu */
+  const old=V;V=merge(s.docs,V);keep();draw();say('Sicherung eingespielt',()=>{V=old;keep();draw()})};
+
+/* Installieren und offline nutzen */
+let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('inst').hidden=false});
+$('inst').onclick=()=>{$('dMore').close();ask?.prompt();ask=null;$('inst').hidden=true};
+addEventListener('appinstalled',()=>$('inst').hidden=true);
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}</script></body></html>
